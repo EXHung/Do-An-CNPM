@@ -1,10 +1,10 @@
 # Orbit Workspace
 
-SP1 triển khai US01 và US02: đăng ký, đăng nhập, đăng xuất, phân quyền, tạo/cập nhật không gian làm việc, mời và quản lý thành viên. SP2 triển khai US04 và US06: tạo, xem, sửa dự án; tạo, sửa, xóa nhiệm vụ; giao người thực hiện và đặt hạn hoàn thành. Giao diện và API dùng dữ liệu PostgreSQL được lưu trên đĩa.
+SP1 triển khai US01 và US02: đăng ký, đăng nhập, đăng xuất, phân quyền, tạo/cập nhật không gian làm việc, mời và quản lý thành viên. SP2 triển khai US04 và US06: tạo, xem, sửa dự án; tạo, sửa, xóa nhiệm vụ; giao người thực hiện và đặt hạn hoàn thành. SP3 bổ sung trạng thái, độ ưu tiên, nhãn, ngày bắt đầu, ước lượng thời gian, nhiệm vụ con một cấp và các chế độ Danh sách/Kanban/Lịch. Giao diện và API dùng dữ liệu PostgreSQL được lưu trên đĩa.
 
 ## Tiến độ và GitHub
 
-Repository: [EXHung/Do-An-CNPM](https://github.com/EXHung/Do-An-CNPM). Bản hiện tại thuộc SP1; các sprint sau chưa được xác nhận hoàn thành.
+Repository: [EXHung/Do-An-CNPM](https://github.com/EXHung/Do-An-CNPM). Bản local hiện có SP1, SP2 và SP3; SP3 đã được kiểm tra bằng typecheck, lint, build, unit, integration PostgreSQL và E2E. Việc này không xác nhận đã push hoặc triển khai trên GitHub.
 
 - Lịch 5 sprint và checkpoint 10 tuần: [kế hoạch Agile](docs/agile-plan.md).
 - Nhánh, commit, push và review theo sprint: [quy trình GitHub](docs/github-workflow.md).
@@ -54,10 +54,10 @@ pnpm test:e2e
 
 - Unit tests: domain, password hashing và RBAC policies.
 - Integration tests: dùng PostgreSQL thật trong cluster riêng cổng 55433, áp dụng migration từ database rỗng, gọi API thật. Bao gồm cross-workspace denial, session expiry/logout, role escalation, lời mời, concurrency và rollback khi outbox thất bại.
-- Playwright: tự khởi động ứng dụng tại cổng 3100/4100, dùng PostgreSQL local cổng 55432, thao tác trình duyệt thật cho Owner và Viewer. Không chạy cùng lúc với một phiên development đang chiếm database local.
+- Playwright: tự khởi động ứng dụng tại cổng 3100/4100 và PostgreSQL trong thư mục test riêng với cổng được cấp động. Kiểm thử thao tác trình duyệt thật, không dùng database development.
 - CI: `.github/workflows/ci.yml`. Workflow chưa được chạy trên GitHub trong phiên triển khai local.
 
-Test database được giữ dưới `.local/test-*` để điều tra khi thất bại. Test không xóa dữ liệu development. E2E tạo các tài khoản có hậu tố ngẫu nhiên và để lại dữ liệu demo trong database development.
+Test database được giữ dưới `.local/test-*` để điều tra khi thất bại. Test không xóa dữ liệu development. E2E tạo tài khoản có hậu tố ngẫu nhiên trong database kiểm thử riêng; dữ liệu development không bị thêm tài khoản kiểm thử.
 
 ## API SP1
 
@@ -81,7 +81,7 @@ OpenAPI nằm trong `packages/contracts/openapi.yaml`; các kiểu frontend đư
 - Người phụ trách dự án và người thực hiện nhiệm vụ phải là thành viên của workspace. Xóa thành viên sẽ bỏ giao các việc của người đó trong cùng transaction.
 - Ngày được lưu theo ngày lịch nên không lệch theo múi giờ. Dự án đã xong hoặc đã hủy không nhận nhiệm vụ mới.
 - Xóa nhiệm vụ là xóa mềm: dữ liệu giữ lại trong database nhưng không còn hiển thị.
-- SP2 chưa đổi được trạng thái nhiệm vụ; mọi nhiệm vụ mới ở trạng thái "Cần làm". Trạng thái, ưu tiên và nhiệm vụ con thuộc SP3.
+- SP3 cho phép đổi trạng thái, ưu tiên và nhãn trong chi tiết nhiệm vụ; nhiệm vụ con chỉ có một cấp và phải cùng dự án. Xóa cha sẽ xóa mềm cả các nhiệm vụ con. Kanban hỗ trợ kéo thả và chọn trạng thái bằng bàn phím; lịch hiển thị theo hạn hoàn thành, có nhóm riêng cho việc chưa đặt hạn. Khi cập nhật gặp xung đột, giao diện tải lại dữ liệu; thao tác Kanban được hoàn nguyên khi máy chủ từ chối.
 
 ## Quyền và tính nhất quán
 
@@ -141,3 +141,13 @@ Quyết định về màu, font và khả năng tiếp cận nằm trong `docs/d
 ## Giao diện mẫu cũ
 
 `/prototype` giữ giao diện nhiệm vụ và dashboard cũ để tham khảo SP2 trở đi. Dữ liệu, hoạt động và các con số trên trang này là minh họa, được ghi nhãn trên giao diện.
+
+## SP3 chi tiết nhiệm vụ và theo dõi công việc
+
+- Mở một nhiệm vụ để đổi trạng thái, ưu tiên, nhãn (ngăn cách bằng dấu phẩy), ngày bắt đầu và ước lượng phút. Tối đa 10 nhãn, mỗi nhãn 40 ký tự; nhãn lưu theo từng nhiệm vụ.
+- Nhiệm vụ cha có khu vực tạo/mở nhiệm vụ con. Không tạo cấp cháu, không gắn cha thuộc dự án hoặc workspace khác.
+- Trong dự án, chọn Danh sách, Kanban hoặc Lịch. Kéo thẻ lên thẻ khác để xếp trước nó, hoặc thả vào cột để chuyển xuống cuối cột. Ô trạng thái trên thẻ dùng được bằng bàn phím.
+- Lịch dùng hạn hoàn thành; mở nhiệm vụ để sửa ngày. Các chế độ xem cùng sử dụng dữ liệu API và không có bộ dữ liệu riêng.
+- API mới: `GET /workspaces/:id/projects/:projectId/task-options`, `POST /workspaces/:id/tasks/:taskId/move`. Move yêu cầu `version`, `statusId`, `beforeTaskId` (null là cuối cột); máy chủ kiểm tra quan hệ và cập nhật rank/version/audit/outbox trong một transaction.
+- Migration SP3 chỉ bổ sung cột `Task.labelNames`, không xóa dữ liệu hiện có. Chạy lệnh local như trước để áp dụng migration.
+- Chi tiết nghiệm thu local: `docs/progress/SP3.md`. Bình luận, đính kèm, tìm kiếm và thống kê báo cáo thuộc các sprint sau.
