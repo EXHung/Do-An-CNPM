@@ -23,9 +23,15 @@ const taskFields = {
   description: z.string().trim().max(5000),
   assigneeId: z.string().uuid().nullable(),
   dueAt: day.nullable(),
+  startAt: day.nullable(),
+  statusId: z.string().uuid(),
+  priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']),
+  labelNames: z.array(z.string().trim().min(1).max(40)).max(10).transform(values => [...new Set(values)]),
+  estimateMinutes: z.number().int().min(0).max(525600).nullable(),
 };
-const taskCreate = z.object(taskFields).partial().required({ title: true }).strict();
+const taskCreate = z.object({ ...taskFields, parentTaskId: z.string().uuid().nullable() }).partial().required({ title: true }).strict();
 const taskUpdate = z.object(taskFields).partial().extend({ version }).strict();
+const taskMove = z.object({ version, statusId: z.string().uuid(), beforeTaskId: z.string().uuid().nullable() }).strict();
 const deleteQuery = z.object({ version: z.coerce.number().int().positive() }).strict();
 
 @Controller('api/v1/workspaces/:workspaceId')
@@ -39,6 +45,8 @@ export class ProjectsController {
   @Patch('projects/:projectId') updateProject(@Req() req: AuthedRequest, @Param('workspaceId', ParseUUIDPipe) id: string, @Param('projectId', ParseUUIDPipe) projectId: string, @Body() body: unknown) { return this.service.updateProject(req.user, id, projectId, parse(projectUpdate, body)); }
   @Get('projects/:projectId/tasks') listTasks(@Req() req: AuthedRequest, @Param('workspaceId', ParseUUIDPipe) id: string, @Param('projectId', ParseUUIDPipe) projectId: string) { return this.service.listTasks(req.user, id, projectId); }
   @Post('projects/:projectId/tasks') createTask(@Req() req: AuthedRequest, @Param('workspaceId', ParseUUIDPipe) id: string, @Param('projectId', ParseUUIDPipe) projectId: string, @Body() body: unknown) { return this.service.createTask(req.user, id, projectId, parse(taskCreate, body)); }
+  @Get('projects/:projectId/task-options') taskOptions(@Req() req: AuthedRequest, @Param('workspaceId', ParseUUIDPipe) id: string, @Param('projectId', ParseUUIDPipe) projectId: string) { return this.service.taskOptions(req.user, id, projectId); }
+  @Post('tasks/:taskId/move') moveTask(@Req() req: AuthedRequest, @Param('workspaceId', ParseUUIDPipe) id: string, @Param('taskId', ParseUUIDPipe) taskId: string, @Body() body: unknown) { return this.service.moveTask(req.user, id, taskId, parse(taskMove, body)); }
   @Get('my-tasks') myTasks(@Req() req: AuthedRequest, @Param('workspaceId', ParseUUIDPipe) id: string) { return this.service.myTasks(req.user, id); }
   @Get('tasks/:taskId') getTask(@Req() req: AuthedRequest, @Param('workspaceId', ParseUUIDPipe) id: string, @Param('taskId', ParseUUIDPipe) taskId: string) { return this.service.getTask(req.user, id, taskId); }
   @Patch('tasks/:taskId') updateTask(@Req() req: AuthedRequest, @Param('workspaceId', ParseUUIDPipe) id: string, @Param('taskId', ParseUUIDPipe) taskId: string, @Body() body: unknown) { return this.service.updateTask(req.user, id, taskId, parse(taskUpdate, body)); }

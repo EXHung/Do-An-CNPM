@@ -12,7 +12,7 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
 @Controller('api/v1')
 class HealthController {
   @Get('health')
-  health() { return { status: 'ok', service: 'orbit-api', sprint: 'SP2', authMode: process.env.AUTH_MODE ?? 'local' }; }
+  health() { return { status: 'ok', service: 'orbit-api', sprint: 'SP3', authMode: process.env.AUTH_MODE ?? 'local' }; }
 }
 
 @Module({ imports: [DatabaseModule, AuthModule, WorkspacesModule, ProjectsModule], controllers: [HealthController] })

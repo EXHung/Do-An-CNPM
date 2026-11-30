@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, ProjectStatus } from '@prisma/client';
+import { Prisma, ProjectStatus, TaskPriority } from '@prisma/client';
 import type { AuthUser } from '../auth/auth.types';
 import { PrismaService } from '../database/prisma.service';
 import { uniqueProjectKey } from './project-key';
@@ -7,7 +7,7 @@ import { requireProjectWrite, requireTaskWrite } from './projects.policy';
 
 type Tx = Prisma.TransactionClient;
 type ProjectInput = { name: string; description?: string; ownerId?: string | null; status?: ProjectStatus; startAt?: Date | null; targetAt?: Date | null };
-type TaskInput = { title: string; description?: string; assigneeId?: string | null; dueAt?: Date | null };
+type TaskInput = { title: string; description?: string; assigneeId?: string | null; dueAt?: Date | null; startAt?: Date | null; statusId?: string; priority?: TaskPriority; labelNames?: string[]; estimateMinutes?: number | null; parentTaskId?: string | null };
 
 const userFields = { id: true, email: true, displayName: true } as const;
 const liveTask = { deletedAt: null } as const;
@@ -16,8 +16,9 @@ const projectSelect = {
   owner: { select: userFields }, _count: { select: { tasks: { where: liveTask } } },
 } as const;
 const taskSelect = {
+  parentTaskId: true, startAt: true, priority: true, labelNames: true, estimateMinutes: true, completedAt: true, position: true,
   id: true, workspaceId: true, projectId: true, humanReadableKey: true, title: true, description: true, dueAt: true, version: true, createdAt: true, updatedAt: true,
-  assignee: { select: userFields }, createdBy: { select: userFields }, status: { select: { name: true, type: true } }, project: { select: { id: true, key: true, name: true } },
+  assignee: { select: userFields }, createdBy: { select: userFields }, status: { select: { id: true, name: true, type: true, color: true, position: true } }, project: { select: { id: true, key: true, name: true } },
 } as const;
 const closedStatuses: ProjectStatus[] = ['COMPLETED', 'CANCELLED'];
 const defaultStatuses = [
@@ -77,6 +78,43 @@ export class ProjectsService {
     if (found) return found.id;
     await db.workflowStatus.createMany({ data: defaultStatuses.map(status => ({ ...status, workspaceId })) });
     return (await db.workflowStatus.findFirstOrThrow({ where: { workspaceId, type: 'TODO' } })).id;
+  }
+
+  private async status(db: Tx, workspaceId: string, id: string) {
+    const status = await db.workflowStatus.findFirst({ where: { id, workspaceId } });
+    if (!status) throw new BadRequestException('Trạng thái không thuộc không gian làm việc.');
+    return status;
+  }
+
+  async taskOptions(user: AuthUser, workspaceId: string, projectId: string) {
+    return this.prisma.$transaction(async db => {
+      await this.lock(db, workspaceId);
+      await this.member(db, workspaceId, user.id);
+      await this.loadProject(db, workspaceId, projectId);
+      await this.todoStatus(db, workspaceId);
+      return db.workflowStatus.findMany({ where: { workspaceId }, orderBy: { position: 'asc' }, select: { id: true, name: true, type: true, color: true, position: true } });
+    });
+  }
+
+  async moveTask(user: AuthUser, workspaceId: string, taskId: string, input: { version: number; statusId: string; beforeTaskId: string | null }) {
+    return this.prisma.$transaction(async db => {
+      await this.lock(db, workspaceId);
+      requireTaskWrite((await this.member(db, workspaceId, user.id)).role);
+      const current = await this.loadTask(db, workspaceId, taskId);
+      const status = await this.status(db, workspaceId, input.statusId);
+      const siblings = await db.task.findMany({ where: { workspaceId, projectId: current.projectId, statusId: status.id, ...liveTask, id: { not: taskId } }, orderBy: [{ position: 'asc' }, { id: 'asc' }], select: { id: true } });
+      const index = input.beforeTaskId === null ? siblings.length : siblings.findIndex(task => task.id === input.beforeTaskId);
+      if (index < 0) throw new BadRequestException('Vị trí đích không hợp lệ.');
+      const done = status.type === 'DONE';
+      const changed = await db.task.updateMany({ where: { id: taskId, workspaceId, version: input.version, ...liveTask }, data: { statusId: status.id, position: (index + 1) * 1024, completedAt: done ? current.completedAt ?? new Date() : null, version: { increment: 1 } } });
+      if (!changed.count) throw new ConflictException('Nhiệm vụ đã thay đổi. Hãy tải lại dữ liệu rồi thử lại.');
+      // Rebalance under the workspace lock, invalidating stale positions in other sessions.
+      for (let i = 0; i < siblings.length; i++) {
+        await db.task.update({ where: { id: siblings[i].id }, data: { position: (i < index ? i + 1 : i + 2) * 1024, version: { increment: 1 } } });
+      }
+      await this.record(db, workspaceId, user.id, 'task.moved', taskId, { statusId: status.id, beforeTaskId: input.beforeTaskId });
+      return this.loadTask(db, workspaceId, taskId);
+    });
   }
 
   async listProjects(user: AuthUser, workspaceId: string) {
@@ -162,11 +200,18 @@ export class ProjectsService {
       const project = await this.loadProject(db, workspaceId, projectId);
       if (closedStatuses.includes(project.status)) throw new ConflictException('Dự án đã đóng nên không thể thêm nhiệm vụ.');
       await this.requireMember(db, workspaceId, input.assigneeId, 'Người thực hiện phải là thành viên của không gian.');
-      const statusId = await this.todoStatus(db, workspaceId);
+      const statusId = input.statusId ?? await this.todoStatus(db, workspaceId);
+      const status = await this.status(db, workspaceId, statusId);
+      this.requireDateOrder(input.startAt, input.dueAt);
+      if (input.parentTaskId) {
+        const parent = await db.task.findFirst({ where: { id: input.parentTaskId, workspaceId, projectId, ...liveTask } });
+        if (!parent || parent.parentTaskId) throw new BadRequestException('Nhiệm vụ cha phải còn tồn tại, cùng dự án và không phải nhiệm vụ con.');
+      }
       const { taskCounter } = await db.project.update({ where: { id: projectId }, data: { taskCounter: { increment: 1 } }, select: { taskCounter: true } });
       const last = await db.task.aggregate({ where: { projectId }, _max: { position: true } });
       const task = await db.task.create({
         data: {
+          parentTaskId: input.parentTaskId ?? null, startAt: input.startAt ?? null, priority: input.priority ?? 'MEDIUM', labelNames: input.labelNames ?? [], estimateMinutes: input.estimateMinutes ?? null, completedAt: status.type === 'DONE' ? new Date() : null,
           workspaceId, projectId, statusId, humanReadableKey: `${project.key}-${taskCounter}`, title: input.title, description: input.description ?? null,
           assigneeId: input.assigneeId ?? null, dueAt: input.dueAt ?? null, position: (last._max.position ?? 0) + 1024, createdById: user.id,
         },
@@ -177,15 +222,18 @@ export class ProjectsService {
     });
   }
 
-  async updateTask(user: AuthUser, workspaceId: string, taskId: string, input: Partial<TaskInput> & { version: number }) {
+  async updateTask(user: AuthUser, workspaceId: string, taskId: string, input: Partial<Omit<TaskInput, 'parentTaskId'>> & { version: number }) {
     return this.prisma.$transaction(async db => {
       await this.lock(db, workspaceId);
       const actor = await this.member(db, workspaceId, user.id);
       requireTaskWrite(actor.role);
       const current = await this.loadTask(db, workspaceId, taskId);
       await this.requireMember(db, workspaceId, input.assigneeId, 'Người thực hiện phải là thành viên của không gian.');
+      this.requireDateOrder(input.startAt === undefined ? current.startAt : input.startAt, input.dueAt === undefined ? current.dueAt : input.dueAt);
+      const status = input.statusId ? await this.status(db, workspaceId, input.statusId) : null;
       const { version, ...data } = input;
-      const updated = await db.task.updateMany({ where: { id: taskId, workspaceId, version, ...liveTask }, data: { ...data, version: { increment: 1 } } });
+      const completedAt = status ? (status.type === 'DONE' ? current.completedAt ?? new Date() : null) : current.completedAt;
+      const updated = await db.task.updateMany({ where: { id: taskId, workspaceId, version, ...liveTask }, data: { ...data, completedAt, version: { increment: 1 } } });
       if (!updated.count) throw new ConflictException('Nhiệm vụ đã thay đổi. Hãy tải lại dữ liệu rồi thử lại.');
       const task = await this.loadTask(db, workspaceId, taskId);
       const details: Prisma.InputJsonObject = { key: task.humanReadableKey, title: task.title };
@@ -206,6 +254,7 @@ export class ProjectsService {
       const task = await this.loadTask(db, workspaceId, taskId);
       const deleted = await db.task.updateMany({ where: { id: taskId, workspaceId, version, ...liveTask }, data: { deletedAt: new Date(), version: { increment: 1 } } });
       if (!deleted.count) throw new ConflictException('Nhiệm vụ đã thay đổi. Hãy tải lại dữ liệu rồi thử lại.');
+      await db.task.updateMany({ where: { workspaceId, parentTaskId: taskId, ...liveTask }, data: { deletedAt: new Date(), version: { increment: 1 } } });
       await this.record(db, workspaceId, user.id, 'task.deleted', taskId, { key: task.humanReadableKey, title: task.title });
       return { success: true };
     });
