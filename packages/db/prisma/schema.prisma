@@ -126,6 +126,7 @@ model Task {
   description      String?
   statusId         String
   priority         TaskPriority   @default(MEDIUM)
+  labelNames       String[]       @default([])
   startAt          DateTime?
   dueAt            DateTime?
   estimateMinutes  Int?

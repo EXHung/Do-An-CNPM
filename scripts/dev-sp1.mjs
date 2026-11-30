@@ -8,7 +8,7 @@ process.once('exit', () => {
 });
 let database;
 try {
-  database = await startDatabase();
+  database = await startDatabase({ test: process.env.E2E_DATABASE === '1' });
   databaseReady = true;
 } catch (error) {
   console.error(error instanceof Error ? error.message : 'Cannot start PostgreSQL.');

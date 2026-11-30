@@ -442,6 +442,59 @@ paths:
                   success: { type: boolean }
         '403': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+  /workspaces/{workspaceId}/projects/{projectId}/task-options:
+    parameters:
+      - { name: workspaceId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listTaskStatuses
+      responses:
+        '200':
+          description: Workspace statuses ordered by position
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, name, type, color, position]
+                  properties:
+                    id: { type: string, format: uuid }
+                    name: { type: string }
+                    type: { type: string }
+                    color: { type: string }
+                    position: { type: number }
+        '404': { $ref: '#/components/responses/Error' }
+  /workspaces/{workspaceId}/tasks/{taskId}/move:
+    parameters:
+      - { name: workspaceId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: moveTask
+      description: Requires task write permission and current version. beforeTaskId must be a live task in the destination status and same project; null appends. Rebalances ranks and versions under a workspace lock; audit/outbox are transactional.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version, statusId, beforeTaskId]
+              properties:
+                version: { type: integer, minimum: 1 }
+                statusId: { type: string, format: uuid }
+                beforeTaskId: { type: string, format: uuid, nullable: true }
+      responses:
+        '201':
+          description: Moved task
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
 components:
   securitySchemes:
     sessionCookie: { type: apiKey, in: cookie, name: orbit_session }
@@ -519,11 +572,18 @@ components:
         targetAt: { type: string, format: date, nullable: true }
     Task:
       type: object
-      required: [id, workspaceId, projectId, humanReadableKey, title, description, dueAt, assignee, createdBy, status, project, version, createdAt, updatedAt]
+      required: [id, workspaceId, projectId, humanReadableKey, title, description, dueAt, assignee, createdBy, status, project, version, createdAt, updatedAt, parentTaskId, startAt, priority, labelNames, estimateMinutes, completedAt, position]
       properties:
         id: { type: string, format: uuid }
         workspaceId: { type: string, format: uuid }
         projectId: { type: string, format: uuid }
+        parentTaskId: { type: string, format: uuid, nullable: true }
+        startAt: { type: string, format: date-time, nullable: true }
+        priority: { type: string, enum: [LOW, MEDIUM, HIGH, URGENT] }
+        labelNames: { type: array, items: { type: string } }
+        estimateMinutes: { type: integer, nullable: true }
+        completedAt: { type: string, format: date-time, nullable: true }
+        position: { type: number }
         humanReadableKey: { type: string }
         title: { type: string }
         description: { type: string, nullable: true }
@@ -534,8 +594,11 @@ components:
         createdBy: { $ref: '#/components/schemas/Person' }
         status:
           type: object
-          required: [name, type]
+          required: [id, name, type, color, position]
           properties:
+            id: { type: string, format: uuid }
+            color: { type: string }
+            position: { type: number }
             name: { type: string }
             type: { type: string }
         project:
@@ -557,6 +620,13 @@ components:
         description: { type: string, maxLength: 5000 }
         assigneeId: { type: string, format: uuid, nullable: true }
         dueAt: { type: string, format: date, nullable: true }
+        startAt: { type: string, format: date, nullable: true }
+        statusId: { type: string, format: uuid }
+        priority: { type: string, enum: [LOW, MEDIUM, HIGH, URGENT] }
+        labelNames: { type: array, maxItems: 10, items: { type: string, minLength: 1, maxLength: 40 } }
+        estimateMinutes: { type: integer, nullable: true, minimum: 0, maximum: 525600 }
+        parentTaskId: { type: string, format: uuid, nullable: true }
+
     TaskUpdate:
       type: object
       required: [version]
@@ -567,6 +637,12 @@ components:
         description: { type: string, maxLength: 5000 }
         assigneeId: { type: string, format: uuid, nullable: true }
         dueAt: { type: string, format: date, nullable: true }
+        startAt: { type: string, format: date, nullable: true }
+        statusId: { type: string, format: uuid }
+        priority: { type: string, enum: [LOW, MEDIUM, HIGH, URGENT] }
+        labelNames: { type: array, maxItems: 10, items: { type: string, minLength: 1, maxLength: 40 } }
+        estimateMinutes: { type: integer, nullable: true, minimum: 0, maximum: 525600 }
+
     AuditEvent:
       type: object
       required: [id, workspaceId, actorId, action, entityId, details, createdAt]

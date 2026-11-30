@@ -28,7 +28,7 @@ export async function startDatabase({ test = false } = {}) {
     config = JSON.parse(await readFile(configFile, 'utf8'));
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
-    config = { port: test ? 55433 : 55432, password: randomBytes(24).toString('hex') };
+    config = { port: test ? Number(process.env.TEST_DATABASE_PORT ?? 55433) : 55432, password: randomBytes(24).toString('hex') };
     await writeFile(configFile, JSON.stringify(config), { mode: 0o600 });
   }
   // embedded-postgres ends the process silently when the data directory is already in use.

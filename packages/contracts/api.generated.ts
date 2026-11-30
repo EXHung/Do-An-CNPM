@@ -333,6 +333,45 @@ export interface paths {
         patch: operations["updateTask"];
         trace?: never;
     };
+    "/workspaces/{workspaceId}/projects/{projectId}/task-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        get: operations["listTaskStatuses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/tasks/{taskId}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires task write permission and current version. beforeTaskId must be a live task in the destination status and same project; null appends. Rebalances ranks and versions under a workspace lock; audit/outbox are transactional. */
+        post: operations["moveTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -397,6 +436,17 @@ export interface components {
             workspaceId: string;
             /** Format: uuid */
             projectId: string;
+            /** Format: uuid */
+            parentTaskId: string | null;
+            /** Format: date-time */
+            startAt: string | null;
+            /** @enum {string} */
+            priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+            labelNames: string[];
+            estimateMinutes: number | null;
+            /** Format: date-time */
+            completedAt: string | null;
+            position: number;
             humanReadableKey: string;
             title: string;
             description: string | null;
@@ -405,6 +455,10 @@ export interface components {
             assignee: components["schemas"]["Person"] | null;
             createdBy: components["schemas"]["Person"];
             status: {
+                /** Format: uuid */
+                id: string;
+                color: string;
+                position: number;
                 name: string;
                 type: string;
             };
@@ -427,6 +481,16 @@ export interface components {
             assigneeId?: string | null;
             /** Format: date */
             dueAt?: string | null;
+            /** Format: date */
+            startAt?: string | null;
+            /** Format: uuid */
+            statusId?: string;
+            /** @enum {string} */
+            priority?: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+            labelNames?: string[];
+            estimateMinutes?: number | null;
+            /** Format: uuid */
+            parentTaskId?: string | null;
         };
         TaskUpdate: {
             version: number;
@@ -436,6 +500,14 @@ export interface components {
             assigneeId?: string | null;
             /** Format: date */
             dueAt?: string | null;
+            /** Format: date */
+            startAt?: string | null;
+            /** Format: uuid */
+            statusId?: string;
+            /** @enum {string} */
+            priority?: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+            labelNames?: string[];
+            estimateMinutes?: number | null;
         };
         AuditEvent: {
             /** Format: uuid */
@@ -1239,6 +1311,74 @@ export interface operations {
                 };
             };
             403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listTaskStatuses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workspace statuses ordered by position */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        type: string;
+                        color: string;
+                        position: number;
+                    }[];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    moveTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    /** Format: uuid */
+                    statusId: string;
+                    /** Format: uuid */
+                    beforeTaskId: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Moved task */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             409: components["responses"]["Error"];
         };
     };

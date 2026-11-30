@@ -9,7 +9,7 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: { baseURL: 'http://localhost:3100', browserName: 'chromium', trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   webServer: {
-    command: 'node scripts/dev-sp1.mjs',
+    command: 'node scripts/dev-e2e.mjs',
     url: 'http://localhost:4100/api/v1/health',
     timeout: 120000,
     reuseExistingServer: false,
