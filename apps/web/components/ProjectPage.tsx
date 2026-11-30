@@ -7,11 +7,14 @@ import { canWriteProjects, canWriteTasks, dayKey, dueGroup, formatDay, projectSt
 import { useWorkspace } from './context';
 import { ProjectDialog } from './ProjectDialog';
 import { Avatar, MemberSelect, Skeleton } from './ui';
+import { TaskViews, TaskStatus, priorityNames } from './TaskViews';
 
 export function ProjectPage({ projectId }: { projectId: string }) {
   const { workspace, members, fail, go, href, openTask, report, dataKey, touchData } = useWorkspace();
   const [project, setProject] = useState<Project | null>(null);
   const [tasks, setTasks] = useState<Task[] | null>(null);
+  const [statuses, setStatuses] = useState<TaskStatus[]>([]);
+  const [moving, setMoving] = useState(false);
   const [missing, setMissing] = useState(false);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState('');
@@ -22,8 +25,8 @@ export function ProjectPage({ projectId }: { projectId: string }) {
   const base = `/workspaces/${workspace.id}`;
   const load = useCallback(async () => {
     try {
-      const [item, list] = await Promise.all([api<Project>(`${base}/projects/${projectId}`), api<Task[]>(`${base}/projects/${projectId}/tasks`)]);
-      setProject(item); setTasks(list);
+      const [item, list, options] = await Promise.all([api<Project>(`${base}/projects/${projectId}`), api<Task[]>(`${base}/projects/${projectId}/tasks`), api<TaskStatus[]>(`${base}/projects/${projectId}/task-options`)]);
+      setProject(item); setTasks(list); setStatuses(options);
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) setMissing(true); else fail(err);
     }
@@ -49,6 +52,20 @@ export function ProjectPage({ projectId }: { projectId: string }) {
     catch (err) { fail(err); }
     touchData();
   }
+  async function move(task: Task, statusId: string, beforeTaskId: string | null) {
+    if (moving || !tasks) return;
+    const previous = tasks;
+    const status = statuses.find(item => item.id === statusId);
+    if (!status) return;
+    const target = tasks.find(item => item.id === beforeTaskId);
+    setMoving(true); report({});
+    setTasks(tasks.map(item => item.id === task.id ? { ...item, status, position: target ? target.position - 0.5 : Math.max(0, ...tasks.map(row => row.position)) + 1024 } : item));
+    try {
+      await api(`${base}/tasks/${task.id}/move`, 'POST', { version: task.version, statusId, beforeTaskId });
+      await load(); touchData();
+    } catch (err) { setTasks(previous); fail(err); await load(); }
+    finally { setMoving(false); }
+  }
   const back = <a className="back-link" href={href({ page: 'projects' })} onClick={event => { event.preventDefault(); go({ page: 'projects' }); }}><ArrowLeft size={16} aria-hidden="true" />Tất cả dự án</a>;
   if (missing) return <div className="page">{back}<div className="empty"><h1>Không tìm thấy dự án</h1><p>Dự án không tồn tại hoặc thuộc không gian khác.</p></div></div>;
   if (!project || !tasks) return <div className="page">{back}<Skeleton label="Đang tải dự án" /></div>;
@@ -71,11 +88,11 @@ export function ProjectPage({ projectId }: { projectId: string }) {
     {addError && <p role="alert" className="field-error">{addError}</p>}
     {closed && <p className="closed-note">Dự án đã đóng nên không thêm được nhiệm vụ mới. Đổi trạng thái để mở lại.</p>}
     {tasks.length === 0 ? <div className="empty"><ListChecks size={28} aria-hidden="true" /><h2>Chưa có nhiệm vụ</h2><p>{canTask ? 'Gõ tên việc cần làm vào ô phía trên.' : 'Nhiệm vụ của dự án sẽ hiện ở đây.'}</p></div>
-      : <ul className="rows task-rows">{tasks.map(task => {
+      : <TaskViews tasks={tasks} statuses={statuses} canEdit={canTask} busy={moving} openTask={openTask} move={(task, statusId, before) => void move(task, statusId, before)}><ul className="rows task-rows">{tasks.filter(task => !task.parentTaskId).flatMap(parent => [parent, ...tasks.filter(task => task.parentTaskId === parent.id)]).map(task => {
         const due = dueGroup(task.dueAt);
-        const overdue = due === 'overdue';
+        const overdue = due === 'overdue' && task.status.type !== 'DONE' && task.status.type !== 'CANCELLED';
         return <li key={task.id}>
-          <button type="button" className="row-main" onClick={() => openTask(task.id)}><strong>{task.title}</strong><small><span className="key-chip">{task.humanReadableKey}</span></small></button>
+          <button type="button" className="row-main" onClick={() => openTask(task.id)}><strong>{task.title}</strong><small><span className="key-chip">{task.humanReadableKey}</span> · {task.status.name} · {priorityNames[task.priority]}{task.parentTaskId && ' · Nhiệm vụ con'}{task.labelNames.map(label => <span className="tag" key={label}>{label}</span>)}</small></button>
           {canTask ? <>
             <span className="row-field"><MemberSelect members={members} value={task.assignee?.id ?? ''} onChange={value => void patch(task, { assigneeId: value || null })} label={`Người thực hiện của ${task.title}`} /></span>
             <label className={`row-field ${overdue ? 'is-overdue' : due === 'today' ? 'is-today' : ''}`}><span className="sr-only">Hạn của {task.title}</span><input type="date" value={dayKey(task.dueAt)} onChange={e => void patch(task, { dueAt: e.target.value || null })} /></label>
@@ -84,7 +101,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
             <span className={`row-date ${overdue ? 'is-overdue' : ''}`}>{task.dueAt ? formatDay(task.dueAt) : 'Chưa đặt hạn'}</span>
           </>}
         </li>;
-      })}</ul>}
+      })}</ul></TaskViews>}
     {editing && <ProjectDialog project={project} onClose={() => setEditing(false)} onSaved={saved => { setEditing(false); setProject(saved); report({ notice: 'Đã lưu dự án.' }); touchData(); }} />}
   </div>;
 }

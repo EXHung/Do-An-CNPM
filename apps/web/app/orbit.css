@@ -325,3 +325,27 @@ label.row-field { width: 150px; }
 @media (prefers-reduced-motion: reduce) {
   .orbit *, .orbit *::before, .orbit *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* SP3 task details and shared list / board / calendar views. */
+.task-view-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 24px 0 16px; }
+.kanban-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.kanban-column { min-width: 0; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; min-height: 240px; }
+.kanban-column h2 { font-size: 16px; display: flex; justify-content: space-between; }
+.kanban-card { padding: 12px; border: 1px solid var(--line); border-radius: 8px; margin-top: 12px; overflow-wrap: anywhere; }
+.kanban-card[draggable=true] { cursor: grab; }
+.kanban-card .row-main { width: 100%; min-width: 0; display: grid; gap: 6px; margin-bottom: 8px; text-align: left; }
+.kanban-card select { width: 100%; margin-top: 10px; }
+.task-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+.priority-urgent, .priority-high { color: #ae3347; }
+.calendar-month { max-width: 220px; }
+.calendar-scroll { overflow-x: auto; max-width: 100%; }
+.task-calendar { min-width: 620px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.task-calendar > strong, .calendar-day { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 8px; min-width: 0; }
+.calendar-day { min-height: 110px; }
+.calendar-day button { display: grid; width: 100%; margin-top: 6px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; text-align: left; overflow-wrap: anywhere; font-size: 12px; }
+.calendar-day.other-month { opacity: .55; }
+.calendar-today time { font-weight: 700; text-decoration: underline; }
+.unscheduled, .subtask-section { margin-top: 24px; }
+.unscheduled { display: grid; justify-items: start; }
+.subtask-add { display: grid; gap: 8px; }
+@media (max-width: 760px) { .kanban-board { grid-template-columns: minmax(0, 1fr); } }
