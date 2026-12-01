@@ -28,6 +28,18 @@ Database UTF-8 được lưu dưới `.local/development`. Thông tin kết nố
 
 Lần đầu mở trang, đăng ký tài khoản mới rồi tạo workspace. Để demo thành viên, tạo tài khoản thứ hai ở cửa sổ ẩn danh. Người quản lý tạo lời mời theo email; tài khoản nhận lời mời đăng nhập rồi dán mã hoặc mở liên kết trong email để tham gia. Mặc định lời mời được gửi thủ công; xem mục "Gửi lời mời qua email" để bật email tự động.
 
+## Dữ liệu demo SP3
+
+Xem [hướng dẫn tạo dữ liệu demo](docs/demo-data.md). Khi dự án đang chạy, mở Terminal thứ hai tại thư mục gốc:
+
+```powershell
+$env:DEMO_PASSWORD = Read-Host 'Nhap mat khau chung cho tai khoan demo (it nhat 10 ky tu)'
+node scripts/seed-demo-local.cjs
+Remove-Item Env:DEMO_PASSWORD
+```
+
+Script tạo 5 tài khoản đủ vai trò, workspace `Orbit CNPM — Dữ liệu mẫu` và 2 dự án với 20 nhiệm vụ mẫu. Với các workspace đã có trên máy, script bổ sung một dự án thực hành gồm 10 nhiệm vụ cho mỗi workspace. Chạy lại sẽ bổ sung phần còn thiếu, giữ nguyên mật khẩu và nội dung đã chỉnh sửa. Database và danh sách mật khẩu trên máy không được đưa vào Git.
+
 ## Phân chia cho ba thành viên
 
 | Người phụ trách | Phạm vi | Module chính | Tỷ trọng dự kiến |
