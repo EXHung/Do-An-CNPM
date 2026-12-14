@@ -28,6 +28,7 @@ function describe(event: AuditEvent, members: Member[]) {
     case 'task.created': return `đã tạo nhiệm vụ ${text(details.key)}: ${text(details.title)}`;
     case 'task.updated': return `đã sửa nhiệm vụ ${text(details.key)}: ${text(details.title)}`;
     case 'task.assigned': return details.assignee ? `đã giao ${text(details.key)} cho ${text(details.assignee)}` : `đã bỏ người thực hiện của ${text(details.key)}`;
+    case 'task.restored': return `đã khôi phục nhiệm vụ ${text(details.key)}`;
     case 'task.deleted': return `đã xóa nhiệm vụ ${text(details.key)}: ${text(details.title)}`;
     default: return `đã thực hiện ${event.action}`;
   }

@@ -4,7 +4,7 @@ import { createContext, useContext } from 'react';
 import type { Member, User, Workspace } from '../lib/api';
 import type { Route } from '../lib/route';
 
-export type Report = (next: { error?: string; notice?: string }) => void;
+export type Report = (next: { error?: string; notice?: string; undo?: () => Promise<unknown> }) => void;
 
 export type WorkspaceContextValue = {
   workspace: Workspace;

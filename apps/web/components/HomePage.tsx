@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Check, CircleCheckBig, ListChecks, CalendarDays, AlarmClock, CalendarRange, FolderKanban } from 'lucide-react';
 import { ProgressReport } from './ProgressReport';
 import { api, Project, Task, ProgressRow } from '../lib/api';
+import { Count, Pulse } from './Pulse';
 import { canManageMembers, canWriteProjects, DueGroup, dueGroup, dueGroupNames, firstName, formatDay, projectStatusNames } from '../lib/format';
 import { useWorkspace } from './context';
 import { ProjectDialog } from './ProjectDialog';
@@ -45,15 +46,16 @@ export function HomePage({ canAdd }: { canAdd: boolean }) {
   ];
   const showSetup = steps.some(step => !step.done);
   return <div className="page">
-    <header className="page-head"><div><h1>Chào {firstName(user.displayName)}</h1><p>{tasks.length ? `Bạn có ${tasks.length} việc đang mở trong ${workspace.name}.` : `Hiện chưa có việc nào giao cho bạn trong ${workspace.name}.`}</p></div></header>
+    <header className="page-head"><div><h1>Chào {firstName(user.displayName)}</h1><p>{new Date().getHours() < 12 ? 'Buổi sáng tốt lành! ' : new Date().getHours() < 18 ? 'Chúc bạn một buổi chiều hiệu quả! ' : 'Buổi tối vui vẻ! '}{tasks.length ? `Bạn có ${tasks.length} việc đang mở trong ${workspace.name}.` : `Hiện chưa có việc nào giao cho bạn trong ${workspace.name}.`}</p></div></header>
     {showSetup && <section className="section" aria-labelledby="setup-title"><h2 id="setup-title">Bắt đầu với nhóm của bạn</h2><ol className="setup">{steps.map(step => <li key={step.title} className={step.done ? 'is-done' : ''}><span className="setup-mark" aria-hidden="true">{step.done && <Check size={14} />}</span><div><strong>{step.title}{step.done && <span className="sr-only"> (đã xong)</span>}</strong><small>{step.text}</small></div>{!step.done && step.action}</li>)}</ol></section>}
     {tasks.length > 0 && <div className="work-summary" role="group" aria-label="Lọc việc của tôi theo hạn">
       {summary.map(([key, label, Icon]) => <button key={key} type="button" data-period={key}
         aria-pressed={period === key} onClick={() => setPeriod(period === key ? 'all' : key)}>
         <Icon size={20} aria-hidden="true" /><span>{label}</span>
-        <strong>{key === 'all' ? tasks.length : groups.find(item => item.group === key)?.items.length ?? 0}</strong>
+        <strong><Count value={key === 'all' ? tasks.length : groups.find(item => item.group === key)?.items.length ?? 0}/></strong>
       </button>)}
     </div>}
+    <Pulse key={workspace.id}/>
     <div className="home-grid">
       <section className="section" aria-labelledby="my-work-title">
         <h2 id="my-work-title"><ListChecks size={19} aria-hidden="true" />Việc của tôi</h2>

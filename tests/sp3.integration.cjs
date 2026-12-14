@@ -133,6 +133,15 @@ test('SP3 task details, isolation and ordering against isolated real PostgreSQL'
       assert.equal((await create({ title: 'Cha đã xóa', parentTaskId: task.id })).status, 400);
       assert.equal((await db.task.findUniqueOrThrow({ where: { id: child.id } })).version, child.version + 1);
     });
+    await t.test('only the deleting actor can restore the same version and its children once', async () => {
+      const url = taskUrl(task.id) + '/restore';
+      const version = task.version + 1;
+      assert.equal((await request(url, 'POST', { version }, member.cookie)).status, 409);
+      assert.equal((await request(url, 'POST', { version: task.version }, owner.cookie)).status, 409);
+      assert.equal((await request(url, 'POST', { version }, owner.cookie)).status, 201);
+      assert.equal((await request(taskUrl(child.id), 'GET', undefined, owner.cookie)).body.version, child.version + 2);
+      assert.equal((await request(url, 'POST', { version }, owner.cookie)).status, 409);
+    });
   } finally {
     if (app) await app.close();
     await postgres.stop();

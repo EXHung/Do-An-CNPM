@@ -9,6 +9,7 @@ import { canWriteProjects, canWriteTasks, dayKey, dueGroup, formatDay, projectSt
 import { useWorkspace } from './context';
 import { ProjectDialog } from './ProjectDialog';
 import { Avatar, MemberSelect, Skeleton } from './ui';
+import { TaskLink } from './TaskLink';
 import { TaskViews, TaskStatus, priorityNames } from './TaskViews';
 
 export function ProjectPage({ projectId }: { projectId: string }) {
@@ -62,7 +63,10 @@ export function ProjectPage({ projectId }: { projectId: string }) {
   }
   async function patch(task: Task, data: { assigneeId?: string | null; dueAt?: string | null }) {
     report({});
-    try { await api(`${base}/tasks/${task.id}`, 'PATCH', { ...data, version: task.version }); }
+    try {
+      const updated = await api<Task>(`${base}/tasks/${task.id}`, 'PATCH', { ...data, version: task.version });
+      if ('dueAt' in data) report({notice:'Đã cập nhật hạn.', undo:()=>api(base+'/tasks/'+task.id,'PATCH',{version:updated.version,dueAt:dayKey(task.dueAt)||null})});
+    }
     catch (err) { fail(err); }
     touchData();
   }
@@ -75,7 +79,10 @@ export function ProjectPage({ projectId }: { projectId: string }) {
     setMoving(true); report({});
     setTasks(tasks.map(item => item.id === task.id ? { ...item, status, position: target ? target.position - 0.5 : Math.max(0, ...tasks.map(row => row.position)) + 1024 } : item));
     try {
-      await api(`${base}/tasks/${task.id}/move`, 'POST', { version: task.version, statusId, beforeTaskId });
+      const next = previous.filter(t=>t.status.id===task.status.id).sort((a,b)=>a.position-b.position || a.id.localeCompare(b.id));
+      const originalBefore = next[next.findIndex(t=>t.id===task.id)+1]?.id ?? null;
+      const moved = await api<Task>(`${base}/tasks/${task.id}/move`, 'POST', { version: task.version, statusId, beforeTaskId });
+      report({notice:'Đã chuyển '+task.humanReadableKey+' · '+status.name,undo:()=>api(base+'/tasks/'+task.id+'/move','POST',{version:moved.version,statusId:task.status.id,beforeTaskId:originalBefore})});
       await load(); touchData();
     } catch (err) { setTasks(previous); fail(err); await load(); }
     finally { setMoving(false); }
@@ -129,11 +136,11 @@ export function ProjectPage({ projectId }: { projectId: string }) {
       <p role="status">{visible.length}/{tasks.length} nhiệm vụ</p>
     </section>}
     {tasks.length === 0 ? <div className="empty"><ListChecks size={28} aria-hidden="true" /><h2>Chưa có nhiệm vụ</h2><p>{canTask ? 'Gõ tên việc cần làm vào ô phía trên.' : 'Nhiệm vụ của dự án sẽ hiện ở đây.'}</p></div>
-      : <TaskViews filtered={filtering && canTask} tasks={visible} statuses={statuses} canEdit={canTask && !filtering} busy={moving} openTask={openTask} move={(task, statusId, before) => void move(task, statusId, before)}><ul className="rows task-rows">{grouped.map(task => {
+      : <TaskViews filtered={filtering && canTask} tasks={visible} statuses={statuses} canEdit={canTask && !filtering} schedule={(task,dueAt)=>void patch(task,{dueAt})} busy={moving} openTask={openTask} move={(task, statusId, before) => void move(task, statusId, before)}><ul className="rows task-rows">{grouped.map(task => {
         const due = dueGroup(task.dueAt);
         const overdue = due === 'overdue' && task.status.type !== 'DONE' && task.status.type !== 'CANCELLED';
-        return <li key={task.id} data-state={task.status.type} data-child={Boolean(task.parentTaskId)}>
-          <button type="button" className="row-main" onClick={() => openTask(task.id)}><strong>{task.title}</strong><small><span className="key-chip">{task.humanReadableKey}</span> · {task.status.name} <span className={`tag priority-${task.priority.toLowerCase()}`}>{priorityNames[task.priority]}</span>{task.parentTaskId && ' · Nhiệm vụ con'}{task.labelNames.map(label => <span className="tag" key={label}>{label}</span>)}</small></button>
+        return <li key={task.id} data-task-id={task.id} data-state={task.status.type} data-child={Boolean(task.parentTaskId)}>
+          <TaskLink task={task} statuses={statuses} editable={canTask && !moving} change={id=>void move(task,id,null)}><strong>{task.title}</strong><small><span className="key-chip">{task.humanReadableKey}</span> · {task.status.name} <span className={`tag priority-${task.priority.toLowerCase()}`}>{priorityNames[task.priority]}</span>{task.parentTaskId && ' · Nhiệm vụ con'}{task.labelNames.map(label => <span className="tag" key={label}>{label}</span>)}</small></TaskLink>
           {canTask ? <>
             <span className="row-field"><MemberSelect members={members} value={task.assignee?.id ?? ''} onChange={value => void patch(task, { assigneeId: value || null })} label={`Người thực hiện của ${task.title}`} /></span>
             <label className={`row-field ${overdue ? 'is-overdue' : due === 'today' ? 'is-today' : ''}`}><span className="sr-only">Hạn của {task.title}</span><input type="date" value={dayKey(task.dueAt)} onChange={e => void patch(task, { dueAt: e.target.value || null })} /></label>

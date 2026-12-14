@@ -8,7 +8,7 @@ import { useWorkspace } from './context';
 import { closeWithMotion } from './Motion';
 import { Avatar, Confirmation, ConfirmDialog, Modal, Notice, RoleTag } from './ui';
 
-export function MembersPage() {
+export function MembersPage({selected}: {selected?: string}) {
   const { workspace, user, members, reloadMembers, reloadWorkspaces, report, fail, touchData } = useWorkspace();
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [inviting, setInviting] = useState(false);
@@ -32,7 +32,7 @@ export function MembersPage() {
   const ordered = [...members].sort((a, b) => roleRank[a.role] - roleRank[b.role] || a.user.displayName.localeCompare(b.user.displayName, 'vi'));
   return <div className="page">
     <header className="page-head"><div><h1>Thành viên</h1><p>{members.length} người trong {workspace.name}.</p></div>{manage && <button type="button" className="btn-primary" onClick={() => setInviting(true)}><Plus size={16} aria-hidden="true" />Mời thành viên</button>}</header>
-    <ul className="rows member-rows">{ordered.map(member => <li key={member.id}>
+    <ul className="rows member-rows">{ordered.map(member => <li key={member.id} data-match={selected===member.userId} ref={el=>{if(el && selected===member.userId) el.scrollIntoView({block:'nearest'});}}>
       <div className="row-person-main"><Avatar name={member.user.displayName} /><div><strong>{member.user.displayName}{member.userId === user.id ? ' (bạn)' : ''}</strong><small>{member.user.email}</small></div></div>
       {canManageMember(member) ? <>
         <select aria-label={`Vai trò của ${member.user.email}`} value={member.role} disabled={pending} onChange={e => void mutation(() => api(`${base}/members/${member.id}`, 'PATCH', { role: e.target.value }), 'Đã cập nhật vai trò.')}>{availableRoles.map(r => <option key={r} value={r}>{roleNames[r]}</option>)}</select>

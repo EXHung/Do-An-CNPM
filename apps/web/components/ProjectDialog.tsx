@@ -7,6 +7,8 @@ import { useWorkspace } from './context';
 import { closeWithMotion } from './Motion';
 import { MemberSelect, Modal, Notice } from './ui';
 
+import { celebrate } from './effects';
+
 export function ProjectDialog({ project, onClose, onSaved }: { project?: Project; onClose: () => void; onSaved: (saved: Project) => void }) {
   const { workspace, user, members, fail } = useWorkspace();
   const [name, setName] = useState(project?.name ?? '');
@@ -25,6 +27,7 @@ export function ProjectDialog({ project, onClose, onSaved }: { project?: Project
       const form = event.currentTarget;
       const saved = project ? await api<Project>(`${base}/${project.id}`, 'PATCH', { ...data, version: project.version }) : await api<Project>(base, 'POST', data);
       await closeWithMotion(form, () => onSaved(saved));
+      if (saved.status==='COMPLETED' && project?.status!=='COMPLETED') celebrate();
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) fail(err);
       else { setError(message(err)); setPending(false); }

@@ -23,10 +23,21 @@ export function AuthScreen({ onSignedIn, initialError, dark, onTheme }: { onSign
     try {
       const result = await api<Identity & { requiresConfirmation?: boolean }>('/auth/' + (register ? 'register' : 'login'), 'POST', register ? { displayName: name, email, password } : { email, password });
       if (result.requiresConfirmation) { setNotice('Hãy xác nhận email rồi đăng nhập.'); setRegister(false); setPassword(''); }
-      else { onSignedIn(result); }
+      else {
+        const card = document.querySelector('.auth-card');
+        if (card && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          card.setAttribute('data-success','');
+          await card.animate([{opacity:1},{opacity:.2,transform:'translateY(-12px) scale(.98)'}],{duration:280,easing:'ease-in-out'}).finished;
+        }
+        onSignedIn(result);
+      }
     } catch (err) { setError(message(err)); } finally { setPending(false); }
   }
-  return <div className="auth-layout">
+  return <div className="auth-layout" onPointerMove={e=>{
+    if (e.pointerType!=='mouse' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    e.currentTarget.style.setProperty('--px', (e.clientX/innerWidth-.5)*38+'px');
+    e.currentTarget.style.setProperty('--py', (e.clientY/innerHeight-.5)*38+'px');
+  }}>
     <section className="auth-intro">
       <div className="logo"><Orbit size={26} aria-hidden="true" />orbit</div>
       <div className="intro-copy">

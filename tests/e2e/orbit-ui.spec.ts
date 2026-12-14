@@ -1,0 +1,58 @@
+import { expect, test } from '@playwright/test';
+
+test('Orbit 2.0: commands, quick edits, scheduling and undo', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.auth-card')).toBeVisible();
+  await page.screenshot({path:'work/ui-login.png',animations:'disabled'});
+  await page.getByRole('button', { name: 'Đăng ký', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Họ và tên' }).fill('Phạm Minh Hùng');
+  await page.getByRole('textbox', { name: 'Email', exact: true }).fill(`ui-${Date.now()}@example.test`);
+  await page.getByLabel('Mật khẩu', { exact: true }).fill(`Ui-test-7!${Date.now()}`);
+  await page.getByRole('button', { name: 'Tạo tài khoản', exact: true }).click();
+  await page.getByRole('button', { name: /Tạo không gian đầu tiên/ }).click();
+  await page.getByRole('textbox', { name: 'Tên không gian', exact: true }).fill(`Orbit UI ${Date.now()}`);
+  await page.getByRole('dialog').getByRole('button', { name: 'Tạo không gian', exact: true }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Tạo dự án' }).click();
+  await page.getByRole('textbox', { name: 'Tên dự án' }).fill('Website quản lý nhóm');
+  await page.getByRole('dialog').getByRole('button', { name: 'Tạo dự án', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Tên nhiệm vụ mới' }).fill('Hoàn thiện giao diện');
+  await page.getByRole('button', { name: 'Thêm nhiệm vụ', exact: true }).click();
+  const row = page.locator('.task-rows .row-main').first();
+  await row.dblclick();
+  const title = page.getByLabel('Đổi tên nhiệm vụ');
+  await title.fill('Kiểm tra lịch nhóm');
+  await title.press('Control+Enter');
+  await expect(row).toContainText('Kiểm tra lịch nhóm');
+  await row.click({button:'right'});
+  await page.locator('.task-pop').getByText('Hoàn tất').click();
+  const undo = page.getByRole('button',{name:'Hoàn tác'});
+  await undo.click();
+  await expect(row).toContainText('Cần làm');
+  await page.getByRole('button',{name:'Lịch',exact:true}).click();
+  const day = page.locator('.calendar-day:not(.other-month)').nth(8);
+  await page.locator('.unscheduled button').first().dragTo(day);
+  await expect(day).toContainText('Kiểm tra lịch nhóm');
+  await undo.click();
+  await expect(page.locator('.unscheduled')).toContainText('Kiểm tra lịch nhóm');
+  await page.keyboard.press('Control+k');
+  const search = page.getByRole('textbox',{name:'Tìm nhanh'});
+  await search.fill('kiem tra lich');
+  await expect(page.locator('.hits')).toContainText('Kiểm tra lịch nhóm');
+  await search.press('Enter');
+  const drawer = page.getByRole('dialog');
+  await drawer.getByRole('button',{name:'Xóa nhiệm vụ'}).click();
+  await page.getByRole('dialog',{name:'Xóa nhiệm vụ?'}).getByRole('button',{name:'Xóa nhiệm vụ'}).click();
+  await expect(page.getByText('Chưa có nhiệm vụ',{exact:true})).toBeVisible();
+  await undo.click();
+  await expect(row).toContainText('Kiểm tra lịch nhóm');
+  await page.getByTitle('Thu gọn menu').click();
+  await page.getByRole('link',{name:'Tổng quan'}).click();
+  await expect(page.locator('.pulse-ring')).toContainText('0/1');
+  await page.locator('.loads button').first().click();
+  await expect(page.locator('.recent')).toContainText('Kiểm tra lịch nhóm');
+  for (const width of [1280,820,390,320]) {
+    await page.setViewportSize({width,height:850});
+    await page.screenshot({path:'work/ui-'+width+'.png',animations:'disabled'});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});

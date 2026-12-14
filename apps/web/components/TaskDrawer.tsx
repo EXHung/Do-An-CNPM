@@ -61,7 +61,11 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string; onClose: () =>
   const remove = () => run(async () => {
     if (!task) return;
     await api(`${url}?version=${task.version}`, 'DELETE');
-    report({ notice: `Đã xóa ${task.humanReadableKey}.` }); touchData(); onClose();
+    const row = document.querySelector('[data-task-id="'+task.id+'"]');
+    if (row && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      await row.animate([{opacity:1},{opacity:0,transform:'scale(.92)'}],{duration:210,easing:'ease-in-out'}).finished;
+    }
+    report({ notice: `Đã xóa ${task.humanReadableKey}.`, undo: () => api(url+'/restore','POST',{ version: task.version+1 }) }); touchData(); onClose();
   });
   return <Modal variant="drawer" title={task ? task.humanReadableKey : 'Nhiệm vụ'} onClose={onClose}>
     {!task ? (error ? <Notice error={error} /> : <Skeleton label="Đang tải nhiệm vụ" />) : <form onSubmit={save}>

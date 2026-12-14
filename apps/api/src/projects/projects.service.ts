@@ -255,6 +255,13 @@ export class ProjectsService {
     });
   }
 
+  async taskIndex(user: AuthUser, workspaceId: string) {
+    return this.prisma.$transaction(async db => {
+      await this.member(db, workspaceId, user.id);
+      return db.task.findMany({ where: { workspaceId, ...liveTask }, select: taskSelect, orderBy: { updatedAt: 'desc' } });
+    });
+  }
+
   async myTasks(user: AuthUser, workspaceId: string) {
     return this.prisma.$transaction(async db => {
       await this.member(db, workspaceId, user.id);
@@ -326,16 +333,36 @@ export class ProjectsService {
     });
   }
 
+  async restoreTask(user: AuthUser, workspaceId: string, taskId: string, version: number) {
+    return this.prisma.$transaction(async db => {
+      await this.lock(db, workspaceId);
+      requireTaskWrite((await this.member(db, workspaceId, user.id)).role);
+      const deleted = await db.task.findFirst({ where: { workspaceId, id: taskId, version, deletedAt: { gte: new Date(Date.now() - 30000) } } });
+      const receipt = await db.auditLog.findFirst({ where: { workspaceId, actorId: user.id, action: 'task.deleted', entityId: taskId,
+        details: { path: ['version'], equals: version } } });
+      if (!deleted || !receipt) throw new ConflictException('Không thể hoàn tác lần xóa này.');
+      if (deleted.parentTaskId) await this.loadTask(db, workspaceId, deleted.parentTaskId);
+      const scope = { workspaceId, projectId: deleted.projectId, deletedAt: deleted.deletedAt };
+      const data = { deletedAt: null, version: { increment: 1 } };
+      const restored = await db.task.updateMany({ where: { ...scope, id: taskId, version }, data });
+      if (!restored.count) throw new ConflictException('Nhiệm vụ đã thay đổi.');
+      await db.task.updateMany({ where: { ...scope, parentTaskId: taskId }, data });
+      await this.record(db, workspaceId, user.id, 'task.restored', taskId, { key: deleted.humanReadableKey });
+      return this.loadTask(db, workspaceId, taskId);
+    });
+  }
+
   async deleteTask(user: AuthUser, workspaceId: string, taskId: string, version: number) {
     return this.prisma.$transaction(async db => {
       await this.lock(db, workspaceId);
       const actor = await this.member(db, workspaceId, user.id);
       requireTaskWrite(actor.role);
       const task = await this.loadTask(db, workspaceId, taskId);
-      const deleted = await db.task.updateMany({ where: { id: taskId, workspaceId, version, ...liveTask }, data: { deletedAt: new Date(), version: { increment: 1 } } });
+      const deletedAt = new Date();
+      const deleted = await db.task.updateMany({ where: { id: taskId, workspaceId, version, ...liveTask }, data: { deletedAt, version: { increment: 1 } } });
       if (!deleted.count) throw new ConflictException('Nhiệm vụ đã thay đổi. Hãy tải lại dữ liệu rồi thử lại.');
-      await db.task.updateMany({ where: { workspaceId, parentTaskId: taskId, ...liveTask }, data: { deletedAt: new Date(), version: { increment: 1 } } });
-      await this.record(db, workspaceId, user.id, 'task.deleted', taskId, { key: task.humanReadableKey, title: task.title });
+      await db.task.updateMany({ where: { workspaceId, parentTaskId: taskId, ...liveTask }, data: { deletedAt, version: { increment: 1 } } });
+      await this.record(db, workspaceId, user.id, 'task.deleted', taskId, { version: version + 1, key: task.humanReadableKey, title: task.title });
       return { success: true };
     });
   }

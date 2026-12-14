@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useState } from 'react';
 
 export type Page = 'home' | 'projects' | 'project' | 'members' | 'settings';
-export type Route = { page: Page; workspaceId?: string; projectId?: string; taskId?: string };
+export type Route = { page: Page; workspaceId?: string; projectId?: string; memberId?: string; taskId?: string };
 
 const pages: readonly Page[] = ['home', 'projects', 'project', 'members', 'settings'];
 
 function read(): Route {
   const query = new URLSearchParams(window.location.search);
   const page = query.get('p') as Page | null;
-  return { page: page && pages.includes(page) ? page : 'home', workspaceId: query.get('w') ?? undefined, projectId: query.get('id') ?? undefined, taskId: query.get('task') ?? undefined };
+  return { page: page && pages.includes(page) ? page : 'home', workspaceId: query.get('w') ?? undefined, projectId: query.get('id') ?? undefined, memberId: query.get('member') ?? undefined, taskId: query.get('task') ?? undefined };
 }
 
 export function routeHref(route: Route) {
@@ -18,6 +18,7 @@ export function routeHref(route: Route) {
   if (route.workspaceId) query.set('w', route.workspaceId);
   if (route.page !== 'home') query.set('p', route.page);
   if (route.projectId) query.set('id', route.projectId);
+  if (route.memberId) query.set('member',route.memberId);
   if (route.taskId) query.set('task', route.taskId);
   const text = query.toString();
   return text ? `/?${text}` : '/';

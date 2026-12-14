@@ -17,7 +17,7 @@ export function useAutoClear(value: string, clear: () => void) {
 }
 
 export function ThemeButton({ dark, onTheme, className = '' }: { dark: boolean; onTheme: () => void; className?: string }) {
-  return <button type="button" className={`btn-secondary ${className}`} onClick={onTheme}>{dark ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}<span className="button-label">{dark ? 'Giao diện sáng' : 'Giao diện tối'}</span></button>;
+  return <button type="button" className={`btn-secondary ${className}`} title={dark?'Giao diện sáng':'Giao diện tối'} onClick={onTheme}>{dark ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}<span className="button-label">{dark ? 'Giao diện sáng' : 'Giao diện tối'}</span></button>;
 }
 
 /** Native dialog: traps focus, closes on Escape and returns focus to the control that opened it. */
@@ -50,12 +50,12 @@ export function RoleTag({ role }: { role: Role }) {
 }
 
 export function Avatar({ name }: { name: string }) {
-  return <span className="avatar" aria-hidden="true">{initials(name)}</span>;
+  return <span className="avatar" style={{background: 'hsl('+[...name].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,0)+' 54% 42%)',color:'white'}} aria-hidden="true">{initials(name)}</span>;
 }
 
-export function Notice({ error, success, onDismiss }: { error?: string; success?: string; onDismiss?: () => void }) {
+export function Notice({ error, success, onDismiss, undo }: { error?: string; success?: string; onDismiss?: () => void; undo?: () => void }) {
   const close = onDismiss && <button type="button" className="notice-close" aria-label="Đóng thông báo" onClick={onDismiss}><X size={16} aria-hidden="true" /></button>;
-  return <>{error && <div role="alert" className="notice error"><span>{error}</span>{close}</div>}{success && <div role="status" className="notice success"><span>{success}</span>{close}</div>}</>;
+  return <>{error && <div role="alert" className="notice error"><span>{error}</span>{close}</div>}{success && <div role="status" className="notice success"><span>{success}</span>{undo && <button className="undo" onClick={undo}>Hoàn tác</button>}{close}</div>}</>;
 }
 
 export function Skeleton({ label }: { label: string }) {
