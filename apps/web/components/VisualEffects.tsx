@@ -2,40 +2,46 @@
 
 import { useEffect, useRef } from 'react';
 
-type Ripple = {
-  x: number;
-  y: number;
-  r: number;
-  maxR: number;
-  speed: number;
-  alpha: number;
-  lineWidth: number;
-  hueShift: number;
-  secondary: boolean;
-};
-
 type TrailPoint = {
   x: number;
   y: number;
   born: number;
 };
 
-type Droplet = {
+type Sparkle = {
   x: number;
   y: number;
   vx: number;
   vy: number;
   size: number;
   alpha: number;
-  cyan: boolean;
+  decay: number;
+  rot: number;
+  rotSpeed: number;
+  twinklePhase: number;
+  twinkleSpeed: number;
+  isStar: boolean;
+  color: string;
+  coreWhite: boolean;
+};
+
+type BurstRing = {
+  x: number;
+  y: number;
+  r: number;
+  maxR: number;
+  alpha: number;
 };
 
 const SPOTLIGHT_SELECTOR = '.pulse-card, .work-summary button, .kanban-card, .auth-card, .choice, .progress-report';
 const TILT_SELECTOR = '.pulse-card, .work-summary button, .choice';
-const MAX_RIPPLES = 32;
-const MAX_TRAIL = 18;
+const MAX_TRAIL = 56;
 const TRAIL_TTL_MS = 420;
-const MAX_DROPLETS = 28;
+const MAX_SPARKLES = 96;
+const MAX_BURSTS = 10;
+
+const DARK_PALETTE = ['#ffffff', '#7ce8ff', '#c4b0ff', '#ffe29a'] as const;
+const LIGHT_PALETTE = ['#6044cc', '#2589e8', '#a855f7', '#f59e0b'] as const;
 
 function clearSpotlight(el: HTMLElement | null) {
   if (!el) return;
@@ -44,6 +50,79 @@ function clearSpotlight(el: HTMLElement | null) {
   el.style.removeProperty('--my');
   el.style.removeProperty('--rx');
   el.style.removeProperty('--ry');
+}
+
+function drawSparkleStar(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, rotation: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rotation);
+  const inner = radius * 0.11;
+  ctx.beginPath();
+  ctx.moveTo(0, -radius);
+  ctx.quadraticCurveTo(inner, -inner, radius, 0);
+  ctx.quadraticCurveTo(inner, inner, 0, radius);
+  ctx.quadraticCurveTo(-inner, inner, -radius, 0);
+  ctx.quadraticCurveTo(-inner, -inner, 0, -radius);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawTaperedRibbon(
+  ctx: CanvasRenderingContext2D,
+  points: TrailPoint[],
+  maxWidth: number,
+  fillStyle: string | CanvasGradient,
+) {
+  const count = points.length;
+  if (count < 3) return;
+
+  const leftX: number[] = new Array(count);
+  const leftY: number[] = new Array(count);
+  const rightX: number[] = new Array(count);
+  const rightY: number[] = new Array(count);
+
+  for (let i = 0; i < count; i++) {
+    const curr = points[i];
+    const prev = points[i === 0 ? 0 : i - 1];
+    const next = points[i === count - 1 ? count - 1 : i + 1];
+    const dx = next.x - prev.x;
+    const dy = next.y - prev.y;
+    const len = Math.hypot(dx, dy) || 0.001;
+    const nx = -dy / len;
+    const ny = dx / len;
+    const t = i / (count - 1);
+    const width = maxWidth * Math.pow(t, 2.6);
+
+    leftX[i] = curr.x + nx * width;
+    leftY[i] = curr.y + ny * width;
+    rightX[i] = curr.x - nx * width;
+    rightY[i] = curr.y - ny * width;
+  }
+
+  const head = points[count - 1];
+  const beforeHead = points[count - 2];
+  const tipAngle = Math.atan2(head.y - beforeHead.y, head.x - beforeHead.x);
+
+  ctx.beginPath();
+  ctx.moveTo(leftX[0], leftY[0]);
+  for (let i = 1; i < count - 1; i++) {
+    const midX = (leftX[i] + leftX[i + 1]) * 0.5;
+    const midY = (leftY[i] + leftY[i + 1]) * 0.5;
+    ctx.quadraticCurveTo(leftX[i], leftY[i], midX, midY);
+  }
+  ctx.lineTo(leftX[count - 1], leftY[count - 1]);
+  // Semicircular rounded nose cap bulging forward along tipAngle.
+  ctx.arc(head.x, head.y, maxWidth, tipAngle + Math.PI / 2, tipAngle - Math.PI / 2, true);
+  for (let i = count - 2; i >= 1; i--) {
+    const midX = (rightX[i] + rightX[i - 1]) * 0.5;
+    const midY = (rightY[i] + rightY[i - 1]) * 0.5;
+    ctx.quadraticCurveTo(rightX[i], rightY[i], midX, midY);
+  }
+  ctx.lineTo(rightX[0], rightY[0]);
+  ctx.closePath();
+  ctx.fillStyle = fillStyle;
+  ctx.fill();
 }
 
 export function VisualEffects({ dark }: { dark: boolean }) {
@@ -67,23 +146,22 @@ export function VisualEffects({ dark }: { dark: boolean }) {
     let height = window.innerHeight;
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    const ripples: Ripple[] = [];
     const trail: TrailPoint[] = [];
-    const droplets: Droplet[] = [];
+    const sparkles: Sparkle[] = [];
+    const bursts: BurstRing[] = [];
 
-    let glowX = width * 0.5;
-    let glowY = height * 0.5;
-    let targetX = glowX;
-    let targetY = glowY;
-    let glowAlpha = 0;
-    let pointerInside = false;
+    let headX = width * 0.5;
+    let headY = height * 0.5;
+    let targetX = headX;
+    let targetY = headY;
+    let headGlow = 0;
+    let headSpin = 0;
+    let pointerActive = false;
 
-    let lastSpawnX = -999;
-    let lastSpawnY = -999;
-    let lastSpawnTime = 0;
-    let lastMoveX = 0;
-    let lastMoveY = 0;
+    let lastMoveX = headX;
+    let lastMoveY = headY;
     let lastMoveTime = 0;
+    let speedSmoothed = 0;
     let raf = 0;
     let activeCard: HTMLElement | null = null;
 
@@ -97,53 +175,84 @@ export function VisualEffects({ dark }: { dark: boolean }) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
-    function pushRipple(ripple: Ripple) {
-      if (ripples.length >= MAX_RIPPLES) ripples.shift();
-      ripples.push(ripple);
+    function pushTrailPoint(x: number, y: number, born: number) {
+      if (trail.length >= MAX_TRAIL) trail.shift();
+      trail.push({ x, y, born });
     }
 
-    function spawnSplash(x: number, y: number) {
-      const isDark = darkRef.current;
-      pushRipple({
-        x,
-        y,
-        r: 6,
-        maxR: 118,
-        speed: 2.35,
-        alpha: isDark ? 0.52 : 0.42,
-        lineWidth: 2.1,
-        hueShift: 0.35,
-        secondary: true,
-      });
-      pushRipple({
-        x,
-        y,
-        r: 2,
-        maxR: 74,
-        speed: 1.75,
-        alpha: isDark ? 0.44 : 0.34,
-        lineWidth: 1.5,
-        hueShift: 0.75,
-        secondary: false,
-      });
-      for (let i = 0; i < 6; i++) {
-        if (droplets.length >= MAX_DROPLETS) droplets.shift();
-        const angle = (Math.PI * 2 * i) / 6 + (Math.random() - 0.5) * 0.45;
-        const velocity = 1.1 + Math.random() * 1.9;
-        droplets.push({
-          x,
-          y,
-          vx: Math.cos(angle) * velocity,
-          vy: Math.sin(angle) * velocity,
-          size: 1.6 + Math.random() * 1.4,
-          alpha: isDark ? 0.72 : 0.58,
-          cyan: i % 2 === 0,
-        });
-      }
+    function pushSparkle(spark: Sparkle) {
+      if (sparkles.length >= MAX_SPARKLES) sparkles.shift();
+      sparkles.push(spark);
     }
 
     function wake() {
       if (!raf && !reduced) raf = window.requestAnimationFrame(frame);
+    }
+
+    function spawnMotionSparkles(x: number, y: number, dx: number, dy: number, speed: number) {
+      const palette = darkRef.current ? DARK_PALETTE : LIGHT_PALETTE;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const nx = -uy;
+      const ny = ux;
+      const count = Math.min(5, Math.max(2, Math.floor(speed / 9) + 1));
+
+      for (let i = 0; i < count; i++) {
+        const sideOffset = (Math.random() - 0.5) * (9 + Math.min(speed * 0.28, 12));
+        const backOffset = 2 + Math.random() * 10;
+        const driftBack = 0.25 + Math.random() * 0.95;
+        const sideDrift = (Math.random() - 0.5) * 0.72;
+        const isStar = Math.random() < 0.45;
+        const color = palette[Math.floor(Math.random() * palette.length)];
+
+        pushSparkle({
+          x: x - ux * backOffset + nx * sideOffset,
+          y: y - uy * backOffset + ny * sideOffset,
+          vx: -ux * driftBack + nx * sideDrift,
+          vy: -uy * driftBack + ny * sideDrift,
+          size: isStar ? 3.4 + Math.random() * 4.2 : 1.0 + Math.random() * 1.7,
+          alpha: 0.76 + Math.random() * 0.24,
+          decay: isStar ? 0.021 + Math.random() * 0.015 : 0.026 + Math.random() * 0.018,
+          rot: Math.random() * Math.PI,
+          rotSpeed: (Math.random() - 0.5) * 0.09,
+          twinklePhase: Math.random() * Math.PI * 2,
+          twinkleSpeed: 0.17 + Math.random() * 0.14,
+          isStar,
+          color,
+          coreWhite: !darkRef.current && color !== '#ffffff',
+        });
+      }
+    }
+
+    function spawnClickStarburst(x: number, y: number) {
+      const palette = darkRef.current ? DARK_PALETTE : LIGHT_PALETTE;
+      if (bursts.length >= MAX_BURSTS) bursts.shift();
+      bursts.push({ x, y, r: 3, maxR: 26, alpha: 0.55 });
+
+      for (let i = 0; i < 10; i++) {
+        const angle = (Math.PI * 2 * i) / 10 + (Math.random() - 0.5) * 0.35;
+        const velocity = 1.4 + Math.random() * 2.2;
+        const isStar = i % 2 === 0;
+        const color = palette[i % palette.length];
+
+        pushSparkle({
+          x,
+          y,
+          vx: Math.cos(angle) * velocity,
+          vy: Math.sin(angle) * velocity,
+          size: isStar ? 4.2 + Math.random() * 3.4 : 1.3 + Math.random() * 1.6,
+          alpha: 0.95,
+          decay: 0.026 + Math.random() * 0.015,
+          rot: angle,
+          rotSpeed: (Math.random() - 0.5) * 0.12,
+          twinklePhase: Math.random() * Math.PI * 2,
+          twinkleSpeed: 0.22,
+          isStar,
+          color,
+          coreWhite: !darkRef.current && color !== '#ffffff',
+        });
+      }
     }
 
     function frame(now: number) {
@@ -153,137 +262,173 @@ export function VisualEffects({ dark }: { dark: boolean }) {
       ctx.clearRect(0, 0, width, height);
       const isDark = darkRef.current;
 
-      // Prune expired trail points.
+      // Remove expired tail points; when cursor rests, trim the oldest point smoothly.
       while (trail.length && now - trail[0].born > TRAIL_TTL_MS) {
         trail.shift();
       }
-
-      // Smooth cursor light halo.
-      glowX += (targetX - glowX) * 0.16;
-      glowY += (targetY - glowY) * 0.16;
-      const goalAlpha = pointerInside ? (isDark ? 0.14 : 0.09) : 0;
-      glowAlpha += (goalAlpha - glowAlpha) * 0.12;
-
-      if (glowAlpha > 0.004) {
-        const halo = ctx.createRadialGradient(glowX, glowY, 0, glowX, glowY, 125);
-        halo.addColorStop(0, isDark ? `rgba(124, 224, 248, ${glowAlpha})` : `rgba(88, 72, 212, ${glowAlpha})`);
-        halo.addColorStop(0.55, isDark ? `rgba(181, 160, 255, ${glowAlpha * 0.55})` : `rgba(56, 185, 206, ${glowAlpha * 0.55})`);
-        halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = halo;
-        ctx.beginPath();
-        ctx.arc(glowX, glowY, 125, 0, Math.PI * 2);
-        ctx.fill();
+      const idleMs = now - lastMoveTime;
+      if (idleMs > 90) {
+        if (trail.length > 0) trail.shift();
+        headGlow *= 0.88;
+        speedSmoothed *= 0.86;
+      } else {
+        headGlow = Math.max(headGlow * 0.96, pointerActive ? 0.72 : 0);
       }
 
-      // Fluid caustic wake ribbon along recent pointer path.
-      if (trail.length >= 2) {
-        const first = trail[0];
-        const last = trail[trail.length - 1];
-        const wakeGrad = ctx.createLinearGradient(first.x, first.y, last.x, last.y);
-        wakeGrad.addColorStop(0, isDark ? 'rgba(181, 160, 255, 0)' : 'rgba(96, 68, 204, 0)');
-        wakeGrad.addColorStop(0.5, isDark ? 'rgba(86, 220, 242, 0.22)' : 'rgba(37, 168, 190, 0.18)');
-        wakeGrad.addColorStop(1, isDark ? 'rgba(205, 190, 255, 0.34)' : 'rgba(96, 68, 204, 0.28)');
+      headX += (targetX - headX) * 0.45;
+      headY += (targetY - headY) * 0.45;
+      headSpin += 0.035;
 
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        for (let i = 1; i < trail.length; i++) {
-          const prev = trail[i - 1];
-          const curr = trail[i];
-          const life = Math.max(0, 1 - (now - curr.born) / TRAIL_TTL_MS);
-          const midX = (prev.x + curr.x) * 0.5;
-          const midY = (prev.y + curr.y) * 0.5;
-          ctx.strokeStyle = wakeGrad;
-          ctx.globalAlpha = life;
-          ctx.lineWidth = 1.2 + life * 4.2;
-          ctx.beginPath();
-          ctx.moveTo(prev.x, prev.y);
-          ctx.quadraticCurveTo(prev.x, prev.y, midX, midY);
-          ctx.stroke();
+      const prevComposite = ctx.globalCompositeOperation;
+      ctx.globalCompositeOperation = isDark ? 'lighter' : 'source-over';
+
+      // Layer 1: Feathered 3-layer normal-vector tapered comet ribbon with rounded nose cap.
+      if (trail.length >= 2) {
+        const spine = [...trail, { x: headX, y: headY, born: now }];
+        if (spine.length >= 3) {
+          const tailPt = spine[0];
+          const headPt = spine[spine.length - 1];
+          if (Math.hypot(headPt.x - tailPt.x, headPt.y - tailPt.y) > 1.5) {
+            const coreTip = Math.min(2.4, 1.5 + speedSmoothed * 0.04) * Math.max(0.35, headGlow);
+
+            // 1a. Outer dreamy mist ribbon
+            const mistGrad = ctx.createLinearGradient(tailPt.x, tailPt.y, headPt.x, headPt.y);
+            if (isDark) {
+              mistGrad.addColorStop(0, 'rgba(116, 88, 255, 0)');
+              mistGrad.addColorStop(0.55, 'rgba(154, 128, 255, 0.14)');
+              mistGrad.addColorStop(1, 'rgba(88, 222, 255, 0.24)');
+            } else {
+              mistGrad.addColorStop(0, 'rgba(96, 68, 204, 0)');
+              mistGrad.addColorStop(0.55, 'rgba(139, 92, 246, 0.12)');
+              mistGrad.addColorStop(1, 'rgba(56, 189, 248, 0.20)');
+            }
+            drawTaperedRibbon(ctx, spine, Math.min(11, coreTip * 5.0), mistGrad);
+
+            // 1b. Middle cosmic plasma ribbon
+            const plasmaGrad = ctx.createLinearGradient(tailPt.x, tailPt.y, headPt.x, headPt.y);
+            if (isDark) {
+              plasmaGrad.addColorStop(0, 'rgba(155, 130, 255, 0)');
+              plasmaGrad.addColorStop(0.55, 'rgba(130, 224, 255, 0.36)');
+              plasmaGrad.addColorStop(1, 'rgba(235, 250, 255, 0.62)');
+            } else {
+              plasmaGrad.addColorStop(0, 'rgba(96, 68, 204, 0)');
+              plasmaGrad.addColorStop(0.45, 'rgba(124, 58, 237, 0.32)');
+              plasmaGrad.addColorStop(0.8, 'rgba(14, 165, 233, 0.56)');
+              plasmaGrad.addColorStop(1, 'rgba(99, 102, 241, 0.72)');
+            }
+            drawTaperedRibbon(ctx, spine, Math.min(5.2, coreTip * 2.2), plasmaGrad);
+
+            // 1c. Inner incandescent filament spine
+            const coreGrad = ctx.createLinearGradient(tailPt.x, tailPt.y, headPt.x, headPt.y);
+            if (isDark) {
+              coreGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+              coreGrad.addColorStop(0.6, 'rgba(225, 248, 255, 0.6)');
+              coreGrad.addColorStop(1, 'rgba(255, 255, 255, 0.98)');
+            } else {
+              coreGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+              coreGrad.addColorStop(0.55, 'rgba(240, 249, 255, 0.65)');
+              coreGrad.addColorStop(1, 'rgba(255, 253, 245, 0.98)');
+            }
+            drawTaperedRibbon(ctx, spine, coreTip * 0.85, coreGrad);
+          }
         }
+      }
+
+      // Layer 2: Radiant needle-sharp 4-point star head.
+      if (headGlow > 0.03) {
+        const coronaRadius = 22 * headGlow;
+        const corona = ctx.createRadialGradient(headX, headY, 0, headX, headY, coronaRadius);
+        if (isDark) {
+          corona.addColorStop(0, `rgba(255, 255, 255, ${(0.45 * headGlow).toFixed(3)})`);
+          corona.addColorStop(0.32, `rgba(124, 232, 255, ${(0.25 * headGlow).toFixed(3)})`);
+          corona.addColorStop(0.68, `rgba(181, 160, 255, ${(0.1 * headGlow).toFixed(3)})`);
+          corona.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        } else {
+          corona.addColorStop(0, `rgba(255, 255, 255, ${(0.48 * headGlow).toFixed(3)})`);
+          corona.addColorStop(0.32, `rgba(109, 74, 255, ${(0.24 * headGlow).toFixed(3)})`);
+          corona.addColorStop(0.68, `rgba(56, 189, 248, ${(0.1 * headGlow).toFixed(3)})`);
+          corona.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        }
+        ctx.fillStyle = corona;
+        ctx.beginPath();
+        ctx.arc(headX, headY, coronaRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        const starRadius = (11 + Math.min(speedSmoothed * 0.22, 7)) * headGlow;
+        ctx.globalAlpha = Math.min(1, headGlow * 0.96);
+        ctx.fillStyle = isDark ? '#aaf2ff' : '#6d4aff';
+        drawSparkleStar(ctx, headX, headY, starRadius, headSpin);
+
+        if (!isDark) {
+          ctx.fillStyle = '#fff9e6';
+          drawSparkleStar(ctx, headX, headY, starRadius * 0.72, headSpin);
+        }
+
+        ctx.fillStyle = '#ffffff';
+        drawSparkleStar(ctx, headX, headY, starRadius * 0.52, headSpin + Math.PI / 4);
+
+        ctx.beginPath();
+        ctx.arc(headX, headY, Math.max(1.4, 2.4 * headGlow), 0, Math.PI * 2);
+        ctx.fill();
         ctx.globalAlpha = 1;
       }
 
-      // Expanding water ripples with caustic glow and specular highlights.
-      for (let i = ripples.length - 1; i >= 0; i--) {
-        const rp = ripples[i];
-        const progress = Math.min(1, rp.r / rp.maxR);
-        const fade = Math.pow(1 - progress, 1.55) * rp.alpha;
+      // Layer 3: Trailing stardust & twinkling needle-sharp 4-point star sparkles.
+      for (let i = sparkles.length - 1; i >= 0; i--) {
+        const sp = sparkles[i];
+        sp.x += sp.vx;
+        sp.y += sp.vy;
+        sp.vx *= 0.96;
+        sp.vy = sp.vy * 0.96 + 0.014;
+        sp.rot += sp.rotSpeed;
+        sp.twinklePhase += sp.twinkleSpeed;
+        sp.alpha -= sp.decay;
 
-        if (fade <= 0.008 || rp.r >= rp.maxR) {
-          ripples.splice(i, 1);
+        if (sp.alpha <= 0.02) {
+          sparkles.splice(i, 1);
           continue;
         }
 
-        // Fast translucent caustic aura stroke beneath the primary wave crest.
-        ctx.strokeStyle = isDark
-          ? `rgba(86, 220, 242, ${(fade * 0.16).toFixed(3)})`
-          : `rgba(37, 168, 190, ${(fade * 0.16).toFixed(3)})`;
-        ctx.lineWidth = Math.max(4, rp.lineWidth * 4.5);
-        ctx.beginPath();
-        ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
-        ctx.stroke();
+        const twinkle = sp.isStar ? 0.55 + 0.45 * Math.sin(sp.twinklePhase) : 1;
+        const drawAlpha = Math.max(0, Math.min(1, sp.alpha * twinkle));
 
-        const primaryColor = isDark
-          ? rp.hueShift > 0.5
-            ? `rgba(86, 220, 242, ${fade.toFixed(3)})`
-            : `rgba(181, 160, 255, ${fade.toFixed(3)})`
-          : rp.hueShift > 0.5
-            ? `rgba(37, 168, 190, ${fade.toFixed(3)})`
-            : `rgba(96, 68, 204, ${fade.toFixed(3)})`;
-
-        ctx.strokeStyle = primaryColor;
-        ctx.lineWidth = Math.max(0.65, rp.lineWidth * (1 - progress * 0.45));
-        ctx.beginPath();
-        ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Specular crest highlight catching surface light.
-        ctx.strokeStyle = isDark
-          ? `rgba(232, 249, 255, ${(fade * 0.65).toFixed(3)})`
-          : `rgba(255, 255, 255, ${(fade * 0.8).toFixed(3)})`;
-        ctx.lineWidth = Math.max(0.55, rp.lineWidth * 0.55);
-        ctx.beginPath();
-        ctx.arc(rp.x, rp.y, rp.r, -2.5, -0.5);
-        ctx.stroke();
-
-        if (rp.secondary && rp.r > 14) {
-          ctx.strokeStyle = isDark
-            ? `rgba(181, 160, 255, ${(fade * 0.46).toFixed(3)})`
-            : `rgba(96, 68, 204, ${(fade * 0.36).toFixed(3)})`;
-          ctx.lineWidth = Math.max(0.5, rp.lineWidth * 0.55);
+        ctx.globalAlpha = drawAlpha;
+        ctx.fillStyle = sp.color;
+        if (sp.isStar) {
+          drawSparkleStar(ctx, sp.x, sp.y, sp.size, sp.rot);
+          if (sp.coreWhite) {
+            ctx.fillStyle = '#ffffff';
+            drawSparkleStar(ctx, sp.x, sp.y, sp.size * 0.48, sp.rot);
+          }
+        } else {
           ctx.beginPath();
-          ctx.arc(rp.x, rp.y, rp.r * 0.68, 0, Math.PI * 2);
-          ctx.stroke();
+          ctx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2);
+          ctx.fill();
         }
-
-        rp.r += rp.speed * (0.45 + 0.55 * (1 - progress));
       }
 
-      // Water splash droplets.
-      for (let i = droplets.length - 1; i >= 0; i--) {
-        const drop = droplets[i];
-        drop.x += drop.vx;
-        drop.y += drop.vy;
-        drop.vx *= 0.94;
-        drop.vy *= 0.94;
-        drop.alpha *= 0.92;
-        if (drop.alpha <= 0.02) {
-          droplets.splice(i, 1);
+      // Layer 4: Subtle compact click starburst ring.
+      for (let i = bursts.length - 1; i >= 0; i--) {
+        const burst = bursts[i];
+        const progress = Math.min(1, burst.r / burst.maxR);
+        const fade = Math.pow(1 - progress, 1.5) * burst.alpha;
+        if (fade <= 0.015 || burst.r >= burst.maxR) {
+          bursts.splice(i, 1);
           continue;
         }
-        ctx.fillStyle = drop.cyan
-          ? isDark
-            ? `rgba(120, 232, 255, ${drop.alpha.toFixed(3)})`
-            : `rgba(37, 168, 190, ${drop.alpha.toFixed(3)})`
-          : isDark
-            ? `rgba(196, 178, 255, ${drop.alpha.toFixed(3)})`
-            : `rgba(96, 68, 204, ${drop.alpha.toFixed(3)})`;
+        ctx.globalAlpha = fade;
+        ctx.strokeStyle = isDark ? '#a8ecff' : '#6044cc';
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.arc(drop.x, drop.y, drop.size, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.arc(burst.x, burst.y, burst.r, 0, Math.PI * 2);
+        ctx.stroke();
+        burst.r += 1.65 * (0.55 + 0.45 * (1 - progress));
       }
 
-      if (ripples.length > 0 || droplets.length > 0 || trail.length > 0 || glowAlpha >= 0.005) {
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = prevComposite;
+
+      if (trail.length > 0 || sparkles.length > 0 || bursts.length > 0 || headGlow >= 0.01) {
         raf = window.requestAnimationFrame(frame);
       }
     }
@@ -316,57 +461,63 @@ export function VisualEffects({ dark }: { dark: boolean }) {
     function onPointerMove(e: PointerEvent) {
       if (reduced) return;
       const now = performance.now();
-      pointerInside = e.pointerType !== 'touch';
-      targetX = e.clientX;
-      targetY = e.clientY;
+      pointerActive = e.pointerType !== 'touch';
 
       updateCardSpotlight(e);
 
-      if (trail.length >= MAX_TRAIL) trail.shift();
-      trail.push({ x: e.clientX, y: e.clientY, born: now });
-
+      const firstMove = lastMoveTime === 0;
+      const dx = firstMove ? 0 : e.clientX - lastMoveX;
+      const dy = firstMove ? 0 : e.clientY - lastMoveY;
+      const dist = Math.hypot(dx, dy);
       const dt = Math.max(8, now - lastMoveTime);
-      const stepDist = Math.hypot(e.clientX - lastMoveX, e.clientY - lastMoveY);
-      const speed = Math.min(48, (stepDist / dt) * 16);
+      const instantSpeed = firstMove ? 0 : Math.min(48, (dist / dt) * 16);
+      speedSmoothed = speedSmoothed * 0.55 + instantSpeed * 0.45;
+
+      if (firstMove) {
+        headX = e.clientX;
+        headY = e.clientY;
+      }
+
+      targetX = e.clientX;
+      targetY = e.clientY;
+      headGlow = Math.min(1, Math.max(headGlow, 0.62) + 0.35 + instantSpeed * 0.02);
+
+      // Keep long sweeping arcs intact by only subdividing jumps > 18px.
+      const steps = firstMove || dist <= 18 ? 1 : Math.min(2, Math.floor(dist / 18) + 1);
+      for (let s = 1; s <= steps; s++) {
+        const f = s / steps;
+        pushTrailPoint(lastMoveX + dx * f, lastMoveY + dy * f, now);
+      }
+
+      if (dist >= 4) {
+        spawnMotionSparkles(e.clientX, e.clientY, dx, dy, instantSpeed);
+      }
+
       lastMoveX = e.clientX;
       lastMoveY = e.clientY;
       lastMoveTime = now;
-
-      const distFromSpawn = Math.hypot(e.clientX - lastSpawnX, e.clientY - lastSpawnY);
-      const sinceSpawn = now - lastSpawnTime;
-      if (distFromSpawn >= 18 || (sinceSpawn >= 70 && distFromSpawn >= 6)) {
-        const isDark = darkRef.current;
-        const touchScale = e.pointerType === 'touch' ? 0.75 : 1;
-        pushRipple({
-          x: e.clientX,
-          y: e.clientY,
-          r: 4,
-          maxR: (56 + Math.min(speed * 1.4, 72)) * touchScale,
-          speed: 1.35 + Math.min(speed * 0.04, 1.35),
-          alpha: (isDark ? 0.42 : 0.34) * touchScale,
-          lineWidth: 1.4 + Math.min(speed * 0.025, 1.2),
-          hueShift: (ripples.length % 3) / 2,
-          secondary: true,
-        });
-        lastSpawnX = e.clientX;
-        lastSpawnY = e.clientY;
-        lastSpawnTime = now;
-      }
-
       wake();
     }
 
     function onPointerDown(e: PointerEvent) {
       if (reduced) return;
-      pointerInside = e.pointerType !== 'touch';
+      pointerActive = e.pointerType !== 'touch';
       targetX = e.clientX;
       targetY = e.clientY;
-      spawnSplash(e.clientX, e.clientY);
+      if (lastMoveTime === 0) {
+        headX = e.clientX;
+        headY = e.clientY;
+        lastMoveX = e.clientX;
+        lastMoveY = e.clientY;
+      }
+      lastMoveTime = performance.now();
+      headGlow = 1;
+      spawnClickStarburst(e.clientX, e.clientY);
       wake();
     }
 
     function onPointerLeave() {
-      pointerInside = false;
+      pointerActive = false;
       clearSpotlight(activeCard);
       activeCard = null;
       wake();
@@ -384,10 +535,11 @@ export function VisualEffects({ dark }: { dark: boolean }) {
           window.cancelAnimationFrame(raf);
           raf = 0;
         }
-        ripples.length = 0;
         trail.length = 0;
-        droplets.length = 0;
-        glowAlpha = 0;
+        sparkles.length = 0;
+        bursts.length = 0;
+        headGlow = 0;
+        speedSmoothed = 0;
         clearSpotlight(activeCard);
         activeCard = null;
         if (ctx) ctx.clearRect(0, 0, width, height);
@@ -424,7 +576,7 @@ export function VisualEffects({ dark }: { dark: boolean }) {
         <span className="orbit-orb orbit-orb-b" />
         <span className="orbit-orb orbit-orb-c" />
       </div>
-      <canvas ref={canvasRef} className="orbit-water-canvas" aria-hidden="true" data-fx="water" />
+      <canvas ref={canvasRef} className="orbit-meteor-canvas" aria-hidden="true" data-fx="meteor" />
     </>
   );
 }

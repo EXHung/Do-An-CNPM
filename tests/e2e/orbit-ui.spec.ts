@@ -5,9 +5,9 @@ test('Orbit 2.0: commands, quick edits, scheduling and undo', async ({ page }) =
   page.on('pageerror', err => pageErrors.push(err.message));
   await page.goto('/');
   await expect(page.locator('.auth-card')).toBeVisible();
-  const waterCanvas = page.locator('.orbit-water-canvas');
-  await expect(waterCanvas).toBeAttached();
-  await expect(waterCanvas).toHaveCSS('pointer-events', 'none');
+  const meteorCanvas = page.locator('.orbit-meteor-canvas');
+  await expect(meteorCanvas).toBeAttached();
+  await expect(meteorCanvas).toHaveCSS('pointer-events', 'none');
   await page.mouse.move(260, 220);
   await page.mouse.move(340, 280, { steps: 6 });
   await page.mouse.click(340, 280);
