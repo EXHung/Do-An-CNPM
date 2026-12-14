@@ -1,14 +1,15 @@
 # Orbit Workspace
 
-SP1 triển khai US01 và US02: đăng ký, đăng nhập, đăng xuất, phân quyền, tạo/cập nhật không gian làm việc, mời và quản lý thành viên. SP2 triển khai US04 và US06: tạo, xem, sửa dự án; tạo, sửa, xóa nhiệm vụ; giao người thực hiện và đặt hạn hoàn thành. SP3 bổ sung trạng thái, độ ưu tiên, nhãn, ngày bắt đầu, ước lượng thời gian, nhiệm vụ con một cấp và các chế độ Danh sách/Kanban/Lịch. Giao diện và API dùng dữ liệu PostgreSQL được lưu trên đĩa.
+SP1 triển khai US01 và US02: đăng ký, đăng nhập, đăng xuất, phân quyền, tạo/cập nhật không gian làm việc, mời và quản lý thành viên. SP2 triển khai US04 và US06: tạo, xem, sửa dự án; tạo, sửa, xóa nhiệm vụ; giao người thực hiện và đặt hạn hoàn thành. SP3 bổ sung trạng thái, độ ưu tiên, nhãn, ngày bắt đầu, ước lượng thời gian, nhiệm vụ con một cấp và các chế độ Danh sách/Kanban/Lịch. SP4 bổ sung bình luận, tệp đính kèm riêng tư, tìm kiếm/lọc và báo cáo tiến độ. SP5 bổ sung kiểm thử hồi quy, kịch bản nghiệm thu và cấu hình triển khai HTTPS. Giao diện và API dùng dữ liệu PostgreSQL được lưu trên đĩa.
 
 ## Tiến độ và GitHub
 
-Repository: [EXHung/Do-An-CNPM](https://github.com/EXHung/Do-An-CNPM). Bản local hiện có SP1, SP2 và SP3; SP3 đã được kiểm tra bằng typecheck, lint, build, unit, integration PostgreSQL và E2E. Việc này không xác nhận đã push hoặc triển khai trên GitHub.
+Repository: [EXHung/Do-An-CNPM](https://github.com/EXHung/Do-An-CNPM). Các hạng mục triển khai và kiểm thử theo sprint được ghi trong thư mục [báo cáo tiến độ](docs/progress/README.md).
 
 - Lịch 5 sprint và checkpoint 10 tuần: [kế hoạch Agile](docs/agile-plan.md).
 - Nhánh, commit, push và review theo sprint: [quy trình GitHub](docs/github-workflow.md).
 - Tổng hợp nghiệm thu SP1: [báo cáo SP1](docs/progress/SP1.md).
+- [SP4](docs/progress/SP4.md), [SP5](docs/progress/SP5.md) và [hướng dẫn triển khai](docs/deployment.md).
 - Mẫu cập nhật các tuần tiếp theo: [tiến độ tuần](docs/progress/README.md).
 
 `main` là bản tích hợp, `sprint/sp1` lưu mốc SP1; sprint tiếp theo dùng nhánh riêng. Commit ghi ngày và tác giả thực tế. Các khoảng thời gian trong kế hoạch không phải bằng chứng đã push ở những tuần đã qua.

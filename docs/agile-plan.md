@@ -49,7 +49,7 @@ Task chỉ được đánh dấu Done khi code hoàn chỉnh, typecheck pass, te
 | Chốt | 22/12 | Release | Khóa phạm vi và bàn giao | Tag phiên bản được nghiệm thu, ghi blocker còn lại |
 | Bổ sung | 23/12–29/12 | Sau SP5 | Nâng cấp cuối để báo cáo | Sửa blocker, polish, báo cáo, slide và demo |
 
-Lần nhập SP1 lên GitHub được chuẩn bị ngày 02/11/2026. Bảng là kế hoạch phân bổ, không xác nhận đã push trong tuần 1/2; commit giữ ngày thực tế. SP2–SP5 chưa được xác nhận hoàn thành. Quy tắc GitHub nằm trong `github-workflow.md`; mẫu cập nhật tuần nằm trong `progress/README.md`.
+Lần nhập SP1 lên GitHub được chuẩn bị ngày 02/11/2026. Bảng là kế hoạch phân bổ, không xác nhận đã push trong tuần 1/2; commit giữ ngày thực tế. Xem báo cáo [SP3](progress/SP3.md), [SP4](progress/SP4.md) và [SP5](progress/SP5.md) để đối chiếu với phạm vi đã triển khai. Quy tắc GitHub nằm trong `github-workflow.md`; mẫu cập nhật tuần nằm trong `progress/README.md`.
 
 Phân công SP1: Phạm Minh Hùng phụ trách UI/integration/email/E2E (35%); Nguyễn Hoàng Phú phụ trách auth/nền tảng/local/CI (30%); Phạm Minh Hoàng phụ trách workspace/RBAC/invite token/transaction (35%). Đây là tỷ trọng dự kiến, không xác nhận đóng góp lịch sử.
 

@@ -1,0 +1,39 @@
+services:
+  api:
+    image: orbit-workspace:local
+    build: .
+    env_file: .env.deploy
+    environment:
+      AUTH_MODE: supabase
+      API_HOST: 0.0.0.0
+      PORT: 4000
+      WEB_ORIGIN: https://${ORBIT_DOMAIN:?Set ORBIT_DOMAIN}
+    command: [sh, -ec, "pnpm db:migrate && node apps/api/dist/apps/api/src/main.js"]
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:4000/api/v1/health').then(r => {if (!r.ok) process.exit(1)}).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+  web:
+    image: orbit-workspace:local
+    command: [node, node_modules/next/dist/bin/next, start, apps/web, --hostname, 0.0.0.0]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+  proxy:
+    image: caddy:2
+    environment:
+      ORBIT_DOMAIN: ${ORBIT_DOMAIN:?Set ORBIT_DOMAIN}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+    depends_on: [web]
+volumes:
+  caddy_data:
+  caddy_config:
