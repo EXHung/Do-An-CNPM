@@ -48,6 +48,7 @@ export function AuthScreen({ onSignedIn, initialError, dark, onTheme }: { onSign
           <li><CalendarDays size={20} aria-hidden="true" />Xem hạn hoàn thành trên lịch nhóm</li>
         </ul>
       </div>
+      <div className="auth-stars" aria-hidden="true" />
       <div className="orbit-art" aria-hidden="true"><i /><i /><i /><b /></div>
     </section>
     <main id="main-content" className="auth-form-area">

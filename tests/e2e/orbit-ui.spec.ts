@@ -1,8 +1,16 @@
 import { expect, test } from '@playwright/test';
 
 test('Orbit 2.0: commands, quick edits, scheduling and undo', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', err => pageErrors.push(err.message));
   await page.goto('/');
   await expect(page.locator('.auth-card')).toBeVisible();
+  const waterCanvas = page.locator('.orbit-water-canvas');
+  await expect(waterCanvas).toBeAttached();
+  await expect(waterCanvas).toHaveCSS('pointer-events', 'none');
+  await page.mouse.move(260, 220);
+  await page.mouse.move(340, 280, { steps: 6 });
+  await page.mouse.click(340, 280);
   await page.screenshot({path:'work/ui-login.png',animations:'disabled'});
   await page.getByRole('button', { name: 'Đăng ký', exact: true }).click();
   await page.getByRole('textbox', { name: 'Họ và tên' }).fill('Phạm Minh Hùng');
@@ -55,4 +63,5 @@ test('Orbit 2.0: commands, quick edits, scheduling and undo', async ({ page }) =
     await page.screenshot({path:'work/ui-'+width+'.png',animations:'disabled'});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
+  expect(pageErrors).toEqual([]);
 });

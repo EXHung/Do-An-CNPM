@@ -2,6 +2,7 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { Task, api } from '../lib/api';
+import { sparkle } from './effects';
 import { useWorkspace } from './context';
 
 export function TaskLink({task, children, editable, statuses, change}: {
@@ -45,7 +46,7 @@ export function TaskLink({task, children, editable, statuses, change}: {
   return <div className="task-link" ref={box} data-done={done} onContextMenu={e=>{
     if (editable) {e.preventDefault(); clearTimeout(timer.current); setMenu(true);}
   }}>
-    {editable && target && <button className="quick-check" aria-label={action+' '+task.humanReadableKey} title={action} onClick={toggle}>{done && <Check size={14}/>}</button>}
+    {editable && target && <button className="quick-check" aria-label={action+' '+task.humanReadableKey} title={action} onClick={e=>{ if (!done) sparkle(e.currentTarget); toggle(); }}>{done && <Check size={14}/>}</button>}
     <button type="button" className="row-main" title={[task.description, task.assignee?.displayName,task.status.name].filter(Boolean).join(' · ')}
       onClick={e=>{
         clearTimeout(timer.current);
