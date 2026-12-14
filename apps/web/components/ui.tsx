@@ -1,6 +1,7 @@
 'use client';
 
 import { MouseEvent, ReactNode, useEffect, useId, useRef } from 'react';
+import { closeWithMotion } from './Motion';
 import { Moon, Sun, X } from 'lucide-react';
 import type { Member, Role } from '../lib/api';
 import { initials, roleNames } from '../lib/format';
@@ -28,10 +29,10 @@ export function Modal({ title, onClose, children, variant = 'dialog' }: { title:
     if (element && !element.open) element.showModal();
     return () => element?.close();
   }, []);
-  function backdrop(event: MouseEvent<HTMLDialogElement>) { if (event.target === dialog.current) onClose(); }
-  return <dialog ref={dialog} className={`modal modal-${variant}`} aria-labelledby={titleId} onClick={backdrop} onCancel={event => { event.preventDefault(); onClose(); }}>
+  function backdrop(event: MouseEvent<HTMLDialogElement>) { if (event.target === dialog.current) void closeWithMotion(event.currentTarget, onClose); }
+  return <dialog ref={dialog} className={`modal modal-${variant}`} aria-labelledby={titleId} onClick={backdrop} onCancel={event => { event.preventDefault(); void closeWithMotion(event.currentTarget, onClose); }}>
     <div className="modal-body">
-      <div className="modal-head"><h2 id={titleId}>{title}</h2><button type="button" className="icon-button" aria-label="Đóng" onClick={onClose}><X size={18} aria-hidden="true" /></button></div>
+      <div className="modal-head"><h2 id={titleId}>{title}</h2><button type="button" className="icon-button" aria-label="Đóng" onClick={event => void closeWithMotion(event.currentTarget, onClose)}><X size={18} aria-hidden="true" /></button></div>
       {children}
     </div>
   </dialog>;
@@ -40,7 +41,7 @@ export function Modal({ title, onClose, children, variant = 'dialog' }: { title:
 export function ConfirmDialog({ title, body, label, run, onClose }: Confirmation & { onClose: () => void }) {
   return <Modal title={title} onClose={onClose}>
     <p>{body}</p>
-    <div className="modal-actions"><button type="button" className="btn-secondary" autoFocus onClick={onClose}>Hủy</button><button type="button" className="btn-danger solid" onClick={() => { onClose(); run(); }}>{label}</button></div>
+    <div className="modal-actions"><button type="button" className="btn-secondary" autoFocus onClick={event => void closeWithMotion(event.currentTarget, onClose)}>Hủy</button><button type="button" className="btn-danger solid" onClick={event => void closeWithMotion(event.currentTarget, () => { onClose(); run(); })}>{label}</button></div>
   </Modal>;
 }
 

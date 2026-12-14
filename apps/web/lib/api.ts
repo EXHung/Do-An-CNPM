@@ -12,7 +12,12 @@ export type ProjectStatus = components['schemas']['ProjectStatus'];
 export type Task = components['schemas']['Task'];
 export type EmailDelivery = 'SENT' | 'FAILED' | 'DISABLED';
 
+export type Discussion = components['schemas']['TaskDiscussion'];
+export type ProgressRow = components['schemas']['ProjectProgress'];
+
 const apiBase = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
+
+export const apiUrl = (path: string) => apiBase + path;
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
@@ -23,7 +28,7 @@ export async function api<T>(path: string, method = 'GET', data?: unknown): Prom
   try {
     response = await fetch(`${apiBase}${path}`, { method, credentials: 'include', cache: 'no-store', headers: data === undefined ? undefined : { 'Content-Type': 'application/json' }, body: data === undefined ? undefined : JSON.stringify(data) });
   } catch { throw new ApiError('Không kết nối được máy chủ. Hãy kiểm tra API đang chạy.', 0); }
-  const body = response.status === 204 ? undefined : await response.json();
+  const body = response.status === 204 ? undefined : await response.json().catch(() => undefined);
   if (!response.ok) throw new ApiError(body?.message ?? `Yêu cầu thất bại (${response.status})`, response.status);
   return body as T;
 }

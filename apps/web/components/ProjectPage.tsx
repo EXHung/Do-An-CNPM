@@ -1,8 +1,10 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, ListChecks, Plus } from 'lucide-react';
-import { api, ApiError, message, Project, Task } from '../lib/api';
+import { ArrowLeft, ListChecks, Plus, SlidersHorizontal, Search, X } from 'lucide-react';
+import { Collapse } from './Motion';
+import { ProgressReport } from './ProgressReport';
+import { api, ApiError, message, Project, Task, ProgressRow } from '../lib/api';
 import { canWriteProjects, canWriteTasks, dayKey, dueGroup, formatDay, projectStatusNames } from '../lib/format';
 import { useWorkspace } from './context';
 import { ProjectDialog } from './ProjectDialog';
@@ -13,6 +15,13 @@ export function ProjectPage({ projectId }: { projectId: string }) {
   const { workspace, members, fail, go, href, openTask, report, dataKey, touchData } = useWorkspace();
   const [project, setProject] = useState<Project | null>(null);
   const [tasks, setTasks] = useState<Task[] | null>(null);
+  const [reportRows, setReportRows] = useState<ProgressRow[]>([]);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [priorityFilter, setPriorityFilter] = useState('');
+  const [personFilter, setPersonFilter] = useState('');
+  const [overdueOnly, setOverdueOnly] = useState(false);
   const [statuses, setStatuses] = useState<TaskStatus[]>([]);
   const [moving, setMoving] = useState(false);
   const [missing, setMissing] = useState(false);
@@ -32,6 +41,11 @@ export function ProjectPage({ projectId }: { projectId: string }) {
     }
   }, [base, projectId, fail]);
   useEffect(() => { void load(); }, [load, dataKey]);
+  useEffect(() => {
+    let current = true;
+    api<ProgressRow[]>(`${base}/progress`).then(rows => { if (current) setReportRows(rows); }).catch(err => { if (current) fail(err); });
+    return () => { current = false; };
+  }, [base, dataKey, fail]);
   const canTask = canWriteTasks(workspace.role);
   const closed = project?.status === 'COMPLETED' || project?.status === 'CANCELLED';
   async function add(event: FormEvent) {
@@ -69,6 +83,20 @@ export function ProjectPage({ projectId }: { projectId: string }) {
   const back = <a className="back-link" href={href({ page: 'projects' })} onClick={event => { event.preventDefault(); go({ page: 'projects' }); }}><ArrowLeft size={16} aria-hidden="true" />Tất cả dự án</a>;
   if (missing) return <div className="page">{back}<div className="empty"><h1>Không tìm thấy dự án</h1><p>Dự án không tồn tại hoặc thuộc không gian khác.</p></div></div>;
   if (!project || !tasks) return <div className="page">{back}<Skeleton label="Đang tải dự án" /></div>;
+  const normalize = (value: string) => value.toLocaleLowerCase('vi').normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd');
+  const search = normalize(query.trim());
+  const filterCount = [statusFilter, priorityFilter, personFilter, overdueOnly].filter(Boolean).length;
+  const filtering = Boolean(search || filterCount);
+  const visible = tasks.filter(task =>
+    (!search || normalize([task.title, task.humanReadableKey, task.description, ...task.labelNames].join(' ')).includes(search)) &&
+    (!statusFilter || task.status.id === statusFilter) &&
+    (!priorityFilter || task.priority === priorityFilter) &&
+    (!personFilter || (task.assignee?.id ?? 'none') === personFilter) &&
+    (!overdueOnly || (!closed && dueGroup(task.dueAt) === 'overdue' && !['DONE', 'CANCELLED'].includes(task.status.type))),
+  );
+  const visibleIds = new Set(visible.map(task => task.id));
+  const grouped = visible.filter(task => !task.parentTaskId || !visibleIds.has(task.parentTaskId))
+    .flatMap(parent => [parent, ...visible.filter(task => task.parentTaskId === parent.id)]);
   return <div className="page">
     {back}
     <header className="page-head">
@@ -87,12 +115,25 @@ export function ProjectPage({ projectId }: { projectId: string }) {
     </form>}
     {addError && <p role="alert" className="field-error">{addError}</p>}
     {closed && <p className="closed-note">Dự án đã đóng nên không thêm được nhiệm vụ mới. Đổi trạng thái để mở lại.</p>}
+    <ProgressReport rows={reportRows.filter(row => row.id === projectId)} isProject />
+    {tasks.length > 0 && <section className="task-filters" aria-label="Lọc nhiệm vụ">
+      <label className="task-search"><Search size={17} aria-hidden="true" /><span className="sr-only">Tìm nhiệm vụ</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Tên, mã, nhãn…" /></label>
+      <button type="button" className="btn-secondary" aria-expanded={filtersOpen} aria-controls="task-options" onClick={() => setFiltersOpen(!filtersOpen)}><SlidersHorizontal size={16} aria-hidden="true" />Bộ lọc{filterCount > 0 && ' (' + filterCount + ')'}</button>
+      <Collapse id="task-options" open={filtersOpen}><div className="filter-options">
+      <label>Trạng thái<select value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="">Tất cả</option>{statuses.map(status => <option key={status.id} value={status.id}>{status.name}</option>)}</select></label>
+      <label>Mức ưu tiên<select value={priorityFilter} onChange={event => setPriorityFilter(event.target.value)}><option value="">Tất cả</option>{Object.entries(priorityNames).map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>
+      <label>Người thực hiện<select value={personFilter} onChange={event => setPersonFilter(event.target.value)}><option value="">Tất cả</option><option value="none">Chưa giao</option>{members.map(member => <option key={member.userId} value={member.userId}>{member.user.displayName}</option>)}</select></label>
+      <label className="filter-check"><input type="checkbox" checked={overdueOnly} onChange={event => setOverdueOnly(event.target.checked)} /> Chỉ việc quá hạn</label>
+      </div></Collapse>
+      {filtering && <button type="button" className="btn-secondary" onClick={() => { setQuery(''); setStatusFilter(''); setPriorityFilter(''); setPersonFilter(''); setOverdueOnly(false); }}><X size={15} aria-hidden="true" />Xóa bộ lọc</button>}
+      <p role="status">{visible.length}/{tasks.length} nhiệm vụ</p>
+    </section>}
     {tasks.length === 0 ? <div className="empty"><ListChecks size={28} aria-hidden="true" /><h2>Chưa có nhiệm vụ</h2><p>{canTask ? 'Gõ tên việc cần làm vào ô phía trên.' : 'Nhiệm vụ của dự án sẽ hiện ở đây.'}</p></div>
-      : <TaskViews tasks={tasks} statuses={statuses} canEdit={canTask} busy={moving} openTask={openTask} move={(task, statusId, before) => void move(task, statusId, before)}><ul className="rows task-rows">{tasks.filter(task => !task.parentTaskId).flatMap(parent => [parent, ...tasks.filter(task => task.parentTaskId === parent.id)]).map(task => {
+      : <TaskViews filtered={filtering && canTask} tasks={visible} statuses={statuses} canEdit={canTask && !filtering} busy={moving} openTask={openTask} move={(task, statusId, before) => void move(task, statusId, before)}><ul className="rows task-rows">{grouped.map(task => {
         const due = dueGroup(task.dueAt);
         const overdue = due === 'overdue' && task.status.type !== 'DONE' && task.status.type !== 'CANCELLED';
-        return <li key={task.id}>
-          <button type="button" className="row-main" onClick={() => openTask(task.id)}><strong>{task.title}</strong><small><span className="key-chip">{task.humanReadableKey}</span> · {task.status.name} · {priorityNames[task.priority]}{task.parentTaskId && ' · Nhiệm vụ con'}{task.labelNames.map(label => <span className="tag" key={label}>{label}</span>)}</small></button>
+        return <li key={task.id} data-state={task.status.type} data-child={Boolean(task.parentTaskId)}>
+          <button type="button" className="row-main" onClick={() => openTask(task.id)}><strong>{task.title}</strong><small><span className="key-chip">{task.humanReadableKey}</span> · {task.status.name} <span className={`tag priority-${task.priority.toLowerCase()}`}>{priorityNames[task.priority]}</span>{task.parentTaskId && ' · Nhiệm vụ con'}{task.labelNames.map(label => <span className="tag" key={label}>{label}</span>)}</small></button>
           {canTask ? <>
             <span className="row-field"><MemberSelect members={members} value={task.assignee?.id ?? ''} onChange={value => void patch(task, { assigneeId: value || null })} label={`Người thực hiện của ${task.title}`} /></span>
             <label className={`row-field ${overdue ? 'is-overdue' : due === 'today' ? 'is-today' : ''}`}><span className="sr-only">Hạn của {task.title}</span><input type="date" value={dayKey(task.dueAt)} onChange={e => void patch(task, { dueAt: e.target.value || null })} /></label>
@@ -101,7 +142,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
             <span className={`row-date ${overdue ? 'is-overdue' : ''}`}>{task.dueAt ? formatDay(task.dueAt) : 'Chưa đặt hạn'}</span>
           </>}
         </li>;
-      })}</ul></TaskViews>}
+      })}{!visible.length && <li>Không tìm thấy nhiệm vụ phù hợp.</li>}</ul></TaskViews>}
     {editing && <ProjectDialog project={project} onClose={() => setEditing(false)} onSaved={saved => { setEditing(false); setProject(saved); report({ notice: 'Đã lưu dự án.' }); touchData(); }} />}
   </div>;
 }

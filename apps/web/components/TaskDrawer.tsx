@@ -7,6 +7,9 @@ import { useWorkspace } from './context';
 import { ConfirmDialog, MemberSelect, Modal, Notice, Skeleton } from './ui';
 import { priorityNames, TaskStatus } from './TaskViews';
 
+import { closeWithMotion } from './Motion';
+import { TaskDiscussion } from './TaskDiscussion';
+
 export function TaskDrawer({ taskId, onClose }: { taskId: string; onClose: () => void }) {
   const { workspace, members, fail, report, touchData, openTask: openChild } = useWorkspace();
   const [task, setTask] = useState<Task | null>(null);
@@ -47,10 +50,12 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string; onClose: () =>
   }
   const save = (event: FormEvent) => {
     event.preventDefault();
+    const form = event.currentTarget;
     return run(async () => {
       if (!task) return;
       await api(url, 'PATCH', { title, description, assigneeId: assigneeId || null, dueAt: dueAt || null, startAt: startAt || null, statusId, priority, labelNames: labels.split(',').map(label => label.trim()).filter(Boolean), estimateMinutes: estimate === '' ? null : Number(estimate), version: task.version });
-      report({ notice: 'Đã lưu nhiệm vụ.' }); touchData(); onClose();
+      await closeWithMotion(form, () => { report({ notice: 'Đã lưu nhiệm vụ.' }); onClose(); });
+      touchData();
     });
   };
   const remove = () => run(async () => {
@@ -80,6 +85,7 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string; onClose: () =>
     </form>}
     {task && !task.parentTaskId && <section className="subtask-section"><h3>Nhiệm vụ con ({children.length})</h3><ul className="rows">{children.map(child => <li key={child.id}><button type="button" className="row-main" onClick={() => { openChild(child.id); }}><strong>{child.title}</strong><small>{child.humanReadableKey} · {child.status.name}</small></button></li>)}</ul>{canEdit && <form className="subtask-add" onSubmit={event => { event.preventDefault(); void run(async () => { const created = await api<Task>(`/workspaces/${workspace.id}/projects/${task.projectId}/tasks`, 'POST', { title: childTitle, parentTaskId: task.id }); setChildren(list => [...list, created]); setChildTitle(''); touchData(); }); }}><label>Tên nhiệm vụ con<input value={childTitle} onChange={e => setChildTitle(e.target.value)} maxLength={200} required disabled={pending} /></label><button className="btn-secondary" disabled={pending || !childTitle.trim()}>Thêm nhiệm vụ con</button></form>}</section>}
     {task?.parentTaskId && <p className="field-hint">Nhiệm vụ con một cấp. <button type="button" className="btn-text" onClick={() => openChild(task.parentTaskId!)}>Mở nhiệm vụ cha</button></p>}
+    {task && <TaskDiscussion key={task.id} url={url} canEdit={canEdit} />}
     {confirming && task && <ConfirmDialog title="Xóa nhiệm vụ?" body={`${task.humanReadableKey}: ${task.title} và các nhiệm vụ con sẽ được xóa khỏi dự án.`} label="Xóa nhiệm vụ" run={() => void remove()} onClose={() => setConfirming(false)} />}
   </Modal>;
 }

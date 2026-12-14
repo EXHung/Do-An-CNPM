@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, ProjectStatus, TaskPriority } from '@prisma/client';
+import { calculateProgress, type ProgressTask } from '../../../../packages/contracts/domain';
 import type { AuthUser } from '../auth/auth.types';
 import { PrismaService } from '../database/prisma.service';
 import { uniqueProjectKey } from './project-key';
@@ -11,6 +12,8 @@ type TaskInput = { title: string; description?: string; assigneeId?: string | nu
 
 const userFields = { id: true, email: true, displayName: true } as const;
 const liveTask = { deletedAt: null } as const;
+const commentSelect = { id: true, body: true, createdAt: true, author: { select: userFields } } as const;
+const attachmentSelect = { id: true, name: true, size: true, createdAt: true, author: { select: userFields } } as const;
 const projectSelect = {
   id: true, workspaceId: true, key: true, name: true, description: true, status: true, startAt: true, targetAt: true, version: true, createdAt: true, updatedAt: true,
   owner: { select: userFields }, _count: { select: { tasks: { where: liveTask } } },
@@ -114,6 +117,83 @@ export class ProjectsService {
       }
       await this.record(db, workspaceId, user.id, 'task.moved', taskId, { statusId: status.id, beforeTaskId: input.beforeTaskId });
       return this.loadTask(db, workspaceId, taskId);
+    });
+  }
+
+  async progress(user: AuthUser, workspaceId: string) {
+    return this.prisma.$transaction(async db => {
+      await this.member(db, workspaceId, user.id);
+      const projects = await db.project.findMany({
+        where: { workspaceId },
+        select: { id: true, name: true, status: true, tasks: {
+          where: liveTask,
+          select: { id: true, parentTaskId: true, estimateMinutes: true, dueAt: true, status: { select: { type: true } } },
+        } },
+        orderBy: { name: 'asc' },
+      });
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+      return projects.map(({ tasks, ...project }) => {
+        const counts = { BACKLOG: 0, TODO: 0, IN_PROGRESS: 0, REVIEW: 0, DONE: 0, CANCELLED: 0 };
+        let overdue = 0;
+        for (const task of tasks) {
+          const { type } = task.status;
+          counts[type]++;
+          if (!closedStatuses.includes(project.status) && type !== 'DONE' && type !== 'CANCELLED' &&
+            task.dueAt && task.dueAt.toISOString().slice(0, 10) < today) overdue++;
+        }
+        const progress = calculateProgress(tasks.map(task => ({
+          ...task, status: (task.status.type === 'BACKLOG' ? 'TODO' :
+            task.status.type === 'REVIEW' ? 'IN_PROGRESS' : task.status.type) satisfies ProgressTask['status'],
+        })));
+        return { ...project, progress, counts, overdue };
+      });
+    });
+  }
+
+  private async withTask<T>(user: AuthUser, workspaceId: string, taskId: string, write: boolean, action: (db: Tx) => Promise<T>) {
+    return this.prisma.$transaction(async db => {
+      if (write) await this.lock(db, workspaceId);
+      const member = await this.member(db, workspaceId, user.id);
+      await this.loadTask(db, workspaceId, taskId);
+      if (write) requireTaskWrite(member.role);
+      return action(db);
+    }, { isolationLevel: write ? 'ReadCommitted' : 'RepeatableRead' });
+  }
+
+  discussion(user: AuthUser, workspaceId: string, taskId: string) {
+    return this.withTask(user, workspaceId, taskId, false, async db => ({
+      comments: (await db.taskComment.findMany({ where: { taskId }, select: commentSelect, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 })).reverse(),
+      attachments: await db.taskAttachment.findMany({ where: { taskId }, select: attachmentSelect, orderBy: { createdAt: 'asc' } }),
+    }));
+  }
+
+  addComment(user: AuthUser, workspaceId: string, taskId: string, body: string) {
+    return this.withTask(user, workspaceId, taskId, true, async db => {
+      const row = await db.taskComment.create({ data: { taskId, authorId: user.id, body }, select: commentSelect });
+      await this.record(db, workspaceId, user.id, 'task.comment_added', taskId, { commentId: row.id });
+      return row;
+    });
+  }
+
+  attach(user: AuthUser, workspaceId: string, taskId: string, name: string, content: Buffer) {
+    return this.withTask(user, workspaceId, taskId, true, async db => {
+      if (await db.taskAttachment.count({ where: { taskId } }) >= 10) {
+        throw new BadRequestException('Mỗi nhiệm vụ chỉ được đính kèm tối đa 10 tệp.');
+      }
+      const row = await db.taskAttachment.create({
+        data: { taskId, authorId: user.id, name, size: content.length, content: new Uint8Array(content) },
+        select: attachmentSelect,
+      });
+      await this.record(db, workspaceId, user.id, 'task.attachment_added', taskId, { attachmentId: row.id });
+      return row;
+    });
+  }
+
+  download(user: AuthUser, workspaceId: string, taskId: string, id: string) {
+    return this.withTask(user, workspaceId, taskId, false, async db => {
+      const file = await db.taskAttachment.findFirst({ where: { taskId, id }, select: { name: true, content: true } });
+      if (!file) throw new NotFoundException('Không tìm thấy tệp.');
+      return file;
     });
   }
 

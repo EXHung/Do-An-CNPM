@@ -88,6 +88,18 @@ async function main() {
             createdTasks++;
           }
         }
+        if (demoWorkspace && name === names[0]) {
+          const note = 'DỮ LIỆU MẪU: kiểm tra nhãn, độ ưu tiên và hạn hoàn thành trước khi demo.';
+          const fileName = 'Checklist-demo.txt';
+          const discussion = await projects.discussion(actor, workspace.id, parent.id);
+          if (!discussion.comments.some(comment => comment.body === note)) {
+            await projects.addComment(users[1], workspace.id, parent.id, note);
+          }
+          if (!discussion.attachments.some(file => file.name === fileName)) {
+            const checklist = Buffer.from('Orbit Workspace — Kịch bản demo\n1. Mở Chi tiết nhiệm vụ.\n2. Đối chiếu Danh sách, Kanban và Lịch.\n3. Kiểm tra báo cáo tiến độ và quyền Viewer.\n');
+            await projects.attach(actor, workspace.id, parent.id, fileName, checklist);
+          }
+        }
         sampleProjects.push({ workspace: workspace.name, project: project.name, id: project.id });
       }
     }

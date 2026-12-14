@@ -5,6 +5,7 @@ import { Check, Copy, Plus } from 'lucide-react';
 import { api, ApiError, EmailDelivery, Invitation, Member, message, Role } from '../lib/api';
 import { formatDay, roleNames, roleRank } from '../lib/format';
 import { useWorkspace } from './context';
+import { closeWithMotion } from './Motion';
 import { Avatar, Confirmation, ConfirmDialog, Modal, Notice, RoleTag } from './ui';
 
 export function MembersPage() {
@@ -74,12 +75,12 @@ function InviteDialog({ roles, onClose, onCreated }: { roles: Role[]; onClose: (
       <label className="spaced">Mã mời vừa tạo<input readOnly value={result.token} onFocus={e => e.target.select()} /></label>
       <small className="field-hint">Mã chỉ hiện một lần và có hiệu lực 7 ngày.</small>
       <Notice error={error} />
-      <div className="modal-actions"><button type="button" className="btn-secondary" onClick={copy}>{copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}{copied ? 'Đã sao chép' : 'Sao chép mã'}</button><button type="button" className="btn-secondary" onClick={() => setResult(null)}>Mời thêm người</button><button type="button" className="btn-primary" onClick={onClose}>Xong</button></div>
+      <div className="modal-actions"><button type="button" className="btn-secondary" onClick={copy}>{copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}{copied ? 'Đã sao chép' : 'Sao chép mã'}</button><button type="button" className="btn-secondary" onClick={() => setResult(null)}>Mời thêm người</button><button type="button" className="btn-primary" onClick={event => void closeWithMotion(event.currentTarget, onClose)}>Xong</button></div>
     </> : <form onSubmit={submit}>
       <label>Email thành viên<input autoFocus type="email" value={email} onChange={e => setEmail(e.target.value)} required maxLength={254} /></label>
       <label>Vai trò<select value={role} onChange={e => setRole(e.target.value as Role)}>{roles.map(r => <option key={r} value={r}>{roleNames[r]}</option>)}</select></label>
       <Notice error={error} />
-      <div className="modal-actions"><button type="button" className="btn-secondary" onClick={onClose}>Hủy</button><button className="btn-primary" disabled={pending}>{pending ? 'Đang tạo…' : 'Tạo lời mời'}</button></div>
+      <div className="modal-actions"><button type="button" className="btn-secondary" onClick={event => void closeWithMotion(event.currentTarget, onClose)}>Hủy</button><button className="btn-primary" disabled={pending}>{pending ? 'Đang tạo…' : 'Tạo lời mời'}</button></div>
     </form>}
   </Modal>;
 }

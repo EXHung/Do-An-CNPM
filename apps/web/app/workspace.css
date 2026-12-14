@@ -1,0 +1,228 @@
+/* Shared surfaces and motion for the authenticated workspace. */
+.orbit:not(.orbit-dark) {
+  --bg: #f6f7fc;
+  --surface-2: #f0f2f8;
+  --line: #e1e4ee;
+  --control-line: #bdc3d5;
+  --text: #20233b;
+  --muted: #59617a;
+  --accent: #6044cc;
+  --accent-soft: #eeeaff;
+}
+.orbit {
+  --elevation: 0 3px 12px #16163206, 0 1px 2px #16163206;
+  --glow: color-mix(in srgb, var(--accent) 18%, transparent);
+  --curve: ease-in-out;
+}
+.orbit .page { max-width: 1250px; }
+.orbit .page-head h1 { letter-spacing: -.035em; }
+.orbit .page-head > div, .orbit .sidebar-workspace { min-width: 0; }
+.orbit .page-description { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.orbit .logo { font-size: 25px; letter-spacing: -1px; }
+.orbit .sidebar .logo svg, .orbit .welcome .logo svg {
+  box-sizing: content-box; padding: 7px; border-radius: 12px; color: white;
+  background: linear-gradient(135deg,#9476ff,#5535bb); box-shadow: 0 5px 14px var(--glow);
+}
+.orbit .nav { gap: 5px; }
+.orbit .nav a { color: var(--muted); border-radius: 11px; }
+.orbit .nav a[aria-current=page] { background: var(--accent-soft); color: var(--accent-text); }
+.orbit .sidebar .select-wrap select { background: var(--bg); border-color: var(--line); }
+.orbit .sidebar-footer .btn-text { justify-content: flex-start; }
+.orbit .profile { padding: 6px; }
+.orbit .profile .avatar { background: linear-gradient(145deg,#7050d6,#42339a); color: white; }
+.orbit .btn-primary { box-shadow: 0 4px 10px var(--glow); font-weight: 600; }
+.orbit :is(.btn-primary,.btn-secondary,.btn-text,.icon-button,.btn-danger) { border-radius: 10px; font-size: 14px; }
+.orbit :is(input,select,textarea):focus-visible { outline-offset: 1px; box-shadow: 0 0 0 5px var(--glow); }
+.orbit .rows, .orbit .setup, .orbit .progress-report, .orbit .quick-add,
+.orbit .work-summary button, .orbit .kanban-card { border-radius: 14px; box-shadow: var(--elevation); }
+.orbit .rows > li { padding-block: 10px; }
+.orbit .rows > li:focus-within { background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface)); }
+.orbit .tag { max-width: 100%; white-space: normal; overflow-wrap: anywhere; font-size: 12px; }
+.orbit .row-main small .tag { margin: 3px 0 0 5px; }
+.orbit .home-grid { gap: 20px; }
+.orbit .home-grid h2, .orbit .progress-report h2 { display: flex; gap: 9px; align-items: center; }
+.orbit .section h2 svg { color: var(--accent-text); }
+.orbit .work-summary {
+  display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; margin-bottom: 30px;
+}
+.work-summary button {
+  --ink: var(--accent-text); --tint: var(--accent-soft);
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px;
+  text-align: left; background: var(--surface); border: 1px solid var(--line);
+  color: var(--muted); padding: 17px; min-width: 0;
+}
+.work-summary [data-period=today] { --ink: var(--warning); --tint: var(--warning-soft); }
+.work-summary [data-period=week] { --ink: var(--success); --tint: var(--success-soft); }
+.work-summary [data-period=overdue] { --ink: var(--danger); --tint: var(--danger-soft); }
+.work-summary button[aria-pressed=true] { border-color: var(--ink); background: color-mix(in srgb, var(--tint) 45%, var(--surface)); }
+.work-summary svg { grid-area: 1/2/3/3; background: var(--tint); color: var(--ink); padding: 9px; height: 38px; width: 38px; border-radius: 12px; }
+.work-summary span { font-size: 13px; font-weight: 500; }
+.work-summary strong { font-size: 28px; line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--text); }
+.orbit .progress-report { background: var(--surface); border: 1px solid var(--line); padding: 16px 20px; margin-bottom: 20px; }
+.report-list { list-style: none; margin: 0; padding: 0; }
+.report-list li { display: grid; grid-template-columns: minmax(160px,1fr) minmax(0,2fr); align-items: center; gap: 8px 24px; }
+.report-list li + li { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
+.report-link { grid-column: 1/-1; justify-self: start; display: flex; align-items: center; gap: 6px; text-align: left; border: 0; padding: 3px 0; color: var(--text); background: transparent; overflow-wrap: anywhere; }
+.report-link:hover { color: var(--accent-text); }
+.report-counts { display: flex; flex-wrap: wrap; gap: 6px 15px; color: var(--muted); font-size: 13px; }
+.report-counts span { display: inline-flex; align-items: center; gap: 5px; }
+.report-counts i, .kanban-column h2::before, .task-rows .row-main strong::before {
+  content: ""; display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--signal,#9299b1);
+}
+[data-state=IN_PROGRESS], [data-kind=doing] { --signal: #8c6cf1; }
+[data-state=DONE], [data-kind=done] { --signal: #20ae85; }
+[data-kind=late] { --signal: #ee647c; }
+[data-kind=review] { --signal: #e6a33b; }
+.orbit .progress-value { font-size: 14px; }
+.orbit .progress-value progress { flex: 1; width: 100%; height: 8px; appearance: none; border: 0; border-radius: 9px; overflow: hidden; background: var(--surface-2); }
+.progress-value progress::-webkit-progress-bar { background: var(--surface-2); }
+.progress-value progress::-webkit-progress-value { background: linear-gradient(90deg,#7856e1,#aa80fc); border-radius: 9px; transition: width .32s ease-in-out; }
+.progress-value progress::-moz-progress-bar { background: var(--accent); }
+.orbit .quick-add { background: var(--surface); padding: 12px; }
+.orbit .quick-add select { width: 170px; min-width: 0; }
+.orbit .quick-date { min-width: 0; }
+.orbit .task-filters { align-items: center; gap: 10px; }
+.orbit .task-filters label { margin: 0; }
+.orbit .task-search { position: relative; flex: 1 1 220px; max-width: 450px; }
+.task-search svg { position: absolute; left: 13px; top: 14px; color: var(--muted); }
+.orbit .task-search input { padding-left: 38px; }
+.orbit .task-filters p { flex: 0 1 auto; margin-left: auto; font-size: 13px; }
+.orbit #task-options { order: 5; flex: 1 0 100%; min-width: 0; margin-top: -10px; }
+.orbit .filter-options { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(180px,100%),1fr)); gap: 14px; align-items: end; background: var(--surface); padding: 16px; border: 1px solid var(--line); border-radius: 12px; }
+.orbit .task-filters .filter-check { flex-direction: row; align-self: end; min-height: 44px; align-items: center; cursor: pointer; }
+.orbit .filter-check input { min-height: 0; width: 18px; height: 18px; accent-color: var(--accent); }
+.orbit .task-view-tabs { gap: 4px; margin: 14px 0 18px; padding: 4px; background: var(--surface-2); border-radius: 12px; width: fit-content; }
+.orbit .task-view-tabs button { border: 0; min-height: 38px; padding: 8px 14px; color: var(--muted); background: transparent; }
+.orbit .task-view-tabs button[aria-pressed=true] { background: var(--surface); color: var(--accent-text); box-shadow: 0 2px 6px #16163215; }
+.orbit .task-view-tabs + .field-hint { font-size: 13px; }
+.task-rows .row-main strong::before { margin: 0 9px 2px 0; }
+.task-rows [data-child=true] .row-main { padding-left: 18px; border-left: 2px solid var(--line); }
+.orbit .priority-high { color: var(--warning); background: var(--warning-soft); }
+.orbit .priority-urgent { color: var(--danger); background: var(--danger-soft); }
+.orbit .kanban-column { background: var(--surface-2); padding: 13px; border: 0; border-radius: 15px; }
+.orbit .kanban-column h2 { display: flex; align-items: center; gap: 8px; justify-content: flex-start; padding: 3px; }
+.kanban-column h2 small { margin-left: auto; background: var(--surface); padding: 3px 9px; border-radius: 20px; }
+.orbit .kanban-card { background: var(--surface); }
+.orbit .kanban-card select { min-height: 38px; font-size: 14px; border-color: var(--line); }
+.orbit .kanban-card[data-dragging=true] { opacity: .55; border: 1px dashed var(--accent); }
+.orbit .month-controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
+.orbit .month-controls label { min-width: 0; margin: 0; }
+.orbit .calendar-scroll { border-radius: 12px; background: var(--surface); }
+.orbit .calendar-day button { background: var(--bg); border-left: 3px solid var(--signal,#9299b1); color: var(--text); font-size: 13px; }
+.orbit .calendar-today { background: var(--accent-soft); }
+.calendar-today time { background: var(--accent); color: var(--on-accent); border-radius: 50%; display: inline-grid; place-items: center; width: 28px; height: 28px; text-decoration: none; }
+.orbit .modal { box-shadow: 0 18px 70px #16122d33; }
+.orbit .modal::backdrop { background: #100c2759; backdrop-filter: blur(4px); }
+.orbit .modal-drawer { max-width: 100vw; width: min(590px,100vw); }
+.orbit .modal-drawer .modal-head { position: sticky; top: 0; z-index: 2; background: var(--surface); padding: 8px 0; border-bottom: 1px solid var(--line); }
+.orbit .modal-drawer .modal-body { padding-top: 0; }
+.orbit .modal-drawer { scroll-padding-top: 70px; }
+.orbit .modal-drawer .subtask-section { border-top: 1px solid var(--line); padding-top: 18px; }
+.orbit .modal-drawer h3 { margin-bottom: 16px; font-size: 17px; }
+.orbit .task-discussion form { display: grid; grid-template-columns: minmax(0,1fr); margin: 16px 0 24px; }
+.orbit .task-discussion label { min-width: 0; margin: 0; }
+.orbit .task-discussion li { background: var(--bg); padding: 12px; border-radius: 12px; }
+.orbit .task-discussion a { color: var(--accent-text); }
+.orbit .task-discussion time { font-size: 12px; color: var(--muted); }
+.orbit .task-discussion p { margin-top: 6px; }
+.orbit .auth-intro { background: radial-gradient(ellipse at 90% 88%,#7252d9,transparent 50%), radial-gradient(ellipse at 0 0,#483091,transparent 65%), #211947; }
+.orbit .auth-intro .logo { z-index: 1; }
+.orbit .orbit-art { width: 650px; height: 650px; right: -260px; bottom: -310px; }
+.orbit-art i:nth-child(3) { inset: 190px; background: radial-gradient(circle at 30% 24%,#f2e9ff,#aa89fa 35%,#4a32b4 75%); box-shadow: 0 0 80px #b7a4ff65; }
+.orbit-art i::after { content: ""; position: absolute; width: 19px; height: 19px; background: #ffe6b4; border-radius: 50%; top: 49%; left: -10px; box-shadow: 0 0 18px #ffd29988; }
+.orbit-art i:nth-child(2)::after { top: 6%; left: 22%; background: #afe9ff; }
+.orbit-art i:nth-child(3)::after { display: none; }
+.orbit-art b { display: none; }
+@media (max-width: 1050px) {
+  .orbit .work-summary { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+  .report-list li { grid-template-columns: minmax(0,1fr); }
+  .orbit .home-grid { gap: 0; }
+}
+@media (max-width: 760px) {
+  .orbit .nav { gap: 2px; }
+  .orbit .sidebar-footer .btn-text { justify-content: center; }
+  .orbit .work-summary button { padding: 12px; gap: 5px; }
+  .orbit .work-summary svg { height: 30px; width: 30px; padding: 6px; }
+  .orbit .work-summary strong { font-size: 24px; }
+  .orbit .page-head { flex-wrap: wrap; gap: 10px; }
+  .orbit .quick-add select { width: 100%; }
+  .orbit .task-search { max-width: none; }
+  .orbit .task-view-tabs { width: 100%; flex-wrap: nowrap; }
+  .orbit .task-view-tabs button { flex: 1; padding: 6px; font-size: 13px; gap: 4px; }
+  .orbit .modal-body { padding-inline: 16px; }
+  .orbit .progress-report { padding: 14px; }
+  .orbit .month-controls button { padding-inline: 10px; }
+  .orbit .month-controls label { flex: 1 1 150px; }
+  .orbit .row-field input, .orbit .row-field select { font-size: 14px; padding-inline: 6px; }
+}
+@media (max-width: 380px) {
+  .orbit .task-view-tabs svg { display: none; }
+  .orbit .row-field { flex-basis: 100%; }
+  .orbit .work-summary svg { grid-area: 2/2; }
+  .orbit .work-summary span { grid-column: 1/-1; }
+}
+@keyframes orbit-arrive { from { opacity: 0; transform: translateY(7px); } }
+/* A zero-height grid keeps both states mounted, so reversing mid-transition is seamless. */
+.orbit-collapse { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
+.orbit-collapse[data-expanded=true] { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+.orbit-collapse > div { min-height: 0; overflow: clip; overflow-clip-margin: 5px; }
+.orbit .auth-card .orbit-collapse .field-hint { margin-top: 0; }
+.orbit .kanban-card { position: relative; }
+.orbit .kanban-board { isolation: isolate; }
+.orbit .modal[data-closing] { pointer-events: none; }
+.orbit .auth-tabs, .orbit .task-view-tabs {
+  position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+}
+.orbit .task-view-tabs { grid-template-columns: repeat(3,1fr); }
+.orbit :is(.auth-tabs,.task-view-tabs)::before {
+  content: ""; position: absolute; z-index: -1; top: 4px; bottom: 4px; left: 4px;
+  width: calc((100% - 12px)/2); background: var(--surface); border-radius: 8px; box-shadow: var(--elevation);
+}
+.orbit .task-view-tabs::before { width: calc((100% - 16px)/3); }
+.orbit :is(.auth-tabs,.task-view-tabs):has(button:nth-child(2)[aria-pressed=true])::before { transform: translateX(calc(100% + 4px)); }
+.orbit .task-view-tabs:has(button:nth-child(3)[aria-pressed=true])::before { transform: translateX(calc(200% + 8px)); }
+.orbit :is(.auth-tabs,.task-view-tabs) button[aria-pressed=true] { background: transparent; box-shadow: none; }
+.orbit .task-view-tabs button { min-width: 0; }
+@media (max-width: 410px) {
+  .orbit .task-view-tabs svg { display: none; }
+  .orbit .task-view-tabs { grid-template-columns: repeat(3,1fr); }
+  .orbit .task-view-tabs button { padding-inline: 2px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .orbit-collapse { transition: grid-template-rows .28s ease-in-out, opacity .24s ease-in-out, visibility .28s; }
+  .orbit :is(.auth-tabs,.task-view-tabs)::before { transition: transform .26s ease-in-out; }
+  .orbit .modal[open] {
+    opacity: 1; transform: none;
+    transition: opacity .22s ease-in-out, transform .26s ease-in-out;
+  }
+  .orbit .modal[open]::backdrop { opacity: 1; transition: opacity .24s ease-in-out; }
+  .orbit .modal[open][data-closing] { opacity: 0; transform: translateY(12px) scale(.97); }
+  .orbit .modal-drawer[open] { transition-duration: .26s, .3s; }
+  .orbit .modal-drawer[open][data-closing] { transform: translateX(100%); }
+  .orbit .modal[open][data-closing]::backdrop { opacity: 0; }
+  @starting-style {
+    .orbit .modal[open] { opacity: 0; transform: translateY(12px) scale(.97); }
+    .orbit .modal-drawer[open] { transform: translateX(100%); }
+    .orbit .modal[open]::backdrop { opacity: 0; }
+  }
+  .orbit :is(.rows > li,.row-main strong,.auth-tabs button,input,select,textarea,.btn-text,.icon-button,.btn-danger) {
+    transition-duration: .2s; transition-timing-function: ease-in-out;
+  }
+}
+@keyframes orbit-turn { to { transform: rotate(360deg); } }
+@keyframes orbit-fill { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: no-preference) {
+  .orbit .orbit-art i:first-child { animation: orbit-turn 32s linear infinite; }
+  .orbit .orbit-art i:nth-child(2) { animation: orbit-turn 24s linear reverse infinite; }
+  .orbit :is(.page,.auth-card,.notice,.view-content,.task-calendar,.task-discussion li) { animation: orbit-arrive .24s var(--curve); }
+  .orbit .due-group { animation: orbit-arrive .22s var(--curve); }
+  .orbit .progress-value progress { animation: orbit-fill .32s var(--curve); transform-origin: left; }
+  .orbit :is(.btn-primary,.btn-secondary,.work-summary button,.kanban-card,.nav a,.calendar-day button,.logo svg) {
+    transition: transform .22s var(--curve),background-color .22s var(--curve),color .22s var(--curve),border-color .22s var(--curve),box-shadow .22s var(--curve);
+  }
+  .orbit :is(.btn-primary,.btn-secondary,.work-summary button):active:not(:disabled) { transform: scale(.97); }
+  @media (hover: hover) {
+    .orbit :is(.kanban-card,.work-summary button,.calendar-day button,.btn-primary:not(:disabled)):hover { transform: translateY(-2px); box-shadow: 0 5px 16px var(--glow); }
+    .orbit .logo:hover svg { transform: rotate(30deg); }
+  }
+}

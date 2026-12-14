@@ -33,6 +33,8 @@ function describe(event: AuditEvent, members: Member[]) {
   }
 }
 
+import { Collapse } from './Motion';
+
 export function AuditPanel({ workspaceId, members, refreshKey, fail }: { workspaceId: string; members: Member[]; refreshKey: number; fail: (err: unknown) => void }) {
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,12 +50,16 @@ export function AuditPanel({ workspaceId, members, refreshKey, fail }: { workspa
   }, [workspaceId, fail]);
   useEffect(() => { void load(); }, [load, refreshKey]);
   const actorName = (id: string) => members.find(member => member.userId === id)?.user.displayName ?? 'Người đã rời nhóm';
-  const visible = expanded ? events : events.slice(0, COLLAPSED_ROWS);
+  const renderEvent = (event: AuditEvent) => <li key={event.id}>
+    <span><strong>{actorName(event.actorId)}</strong> {describe(event, members)}</span>
+    <time dateTime={event.createdAt}>{new Date(event.createdAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</time>
+  </li>;
   return <section className="section audit-panel"><div className="section-head"><div><h2>Nhật ký hoạt động</h2><p>100 thay đổi gần nhất. Chỉ chủ sở hữu và quản trị viên xem được.</p></div></div>
     {loading ? <div className="skeleton-rows" role="status" aria-label="Đang tải nhật ký hoạt động"><i /><i /></div>
       : loadError ? <><p className="field-error" role="alert">{loadError}</p><button type="button" className="btn-secondary" onClick={() => void load()}><RefreshCw size={15} aria-hidden="true" />Thử lại</button></>
       : events.length === 0 ? <p>Chưa có thay đổi nào.</p>
-      : <><ol className="audit-list">{visible.map(event => <li key={event.id}><span><strong>{actorName(event.actorId)}</strong> {describe(event, members)}</span><time dateTime={event.createdAt}>{new Date(event.createdAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</time></li>)}</ol>
+      : <><ol className="audit-list">{events.slice(0, COLLAPSED_ROWS).map(renderEvent)}</ol>
+        <Collapse open={expanded}><ol className="audit-list" start={COLLAPSED_ROWS + 1}>{events.slice(COLLAPSED_ROWS).map(renderEvent)}</ol></Collapse>
         {events.length > COLLAPSED_ROWS && <button type="button" className="btn-text" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? 'Thu gọn' : `Xem tất cả ${events.length} thay đổi`}</button>}</>}
   </section>;
 }

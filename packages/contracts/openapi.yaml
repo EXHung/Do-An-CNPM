@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: Orbit Workspace SP1 API
+  title: Orbit Workspace API
   version: 1.0.0
   description: Authentication, workspaces and current database membership. Cookie mutations require the configured WEB_ORIGIN. Invitation tokens are exchanged manually in SP1.
 servers:
@@ -495,6 +495,96 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
 
+  /workspaces/{workspaceId}/progress:
+    get:
+      operationId: workspaceProgress
+      parameters:
+        - { name: workspaceId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ProjectProgress' } }
+        '400': { description: Invalid input }
+        '401': { description: Sign-in required }
+        '403': { description: Write not permitted }
+        '404': { description: Resource unavailable }
+  /workspaces/{workspaceId}/tasks/{taskId}/discussion:
+    get:
+      operationId: taskDiscussion
+      parameters:
+        - { name: workspaceId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskDiscussion' }
+        '400': { description: Invalid input }
+        '401': { description: Sign-in required }
+        '403': { description: Write not permitted }
+        '404': { description: Resource unavailable }
+  /workspaces/{workspaceId}/tasks/{taskId}/comments:
+    post:
+      operationId: taskComment
+      parameters:
+        - { name: workspaceId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [body], properties: { body: { type: string, minLength: 1, maxLength: 2000 } } }
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskComment' }
+        '400': { description: Invalid input }
+        '401': { description: Sign-in required }
+        '403': { description: Write not permitted }
+        '404': { description: Resource unavailable }
+  /workspaces/{workspaceId}/tasks/{taskId}/attachments:
+    post:
+      operationId: taskAttachment
+      parameters:
+        - { name: workspaceId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name, content], properties: { name: { type: string, maxLength: 160 }, content: { type: string, format: byte } } }
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskAttachment' }
+        '400': { description: Invalid input }
+        '401': { description: Sign-in required }
+        '403': { description: Write not permitted }
+        '404': { description: Resource unavailable }
+  /workspaces/{workspaceId}/tasks/{taskId}/attachments/{attachmentId}:
+    get:
+      operationId: downloadAttachment
+      parameters:
+        - { name: workspaceId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: attachmentId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '400': { description: Invalid input }
+        '401': { description: Sign-in required }
+        '403': { description: Write not permitted }
+        '404': { description: Resource unavailable }
 components:
   securitySchemes:
     sessionCookie: { type: apiKey, in: cookie, name: orbit_session }
@@ -518,6 +608,48 @@ components:
               requestId: { type: string, format: uuid }
               details: { type: object }
   schemas:
+    TaskComment:
+      type: object
+      required: [id, body, createdAt, author]
+      properties:
+        id: { type: string, format: uuid }
+        body: { type: string }
+        createdAt: { type: string, format: date-time }
+        author: { $ref: '#/components/schemas/User' }
+    TaskAttachment:
+      type: object
+      required: [id, name, size, createdAt, author]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        size: { type: integer }
+        createdAt: { type: string, format: date-time }
+        author: { $ref: '#/components/schemas/User' }
+    TaskDiscussion:
+      type: object
+      required: [comments, attachments]
+      properties:
+        comments: { type: array, items: { $ref: '#/components/schemas/TaskComment' } }
+        attachments: { type: array, items: { $ref: '#/components/schemas/TaskAttachment' } }
+    ProjectProgress:
+      type: object
+      required: [id, name, status, progress, counts, overdue]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        status: { $ref: '#/components/schemas/ProjectStatus' }
+        progress: { type: integer, minimum: 0, maximum: 100 }
+        overdue: { type: integer, minimum: 0 }
+        counts:
+          type: object
+          required: [BACKLOG, TODO, IN_PROGRESS, REVIEW, DONE, CANCELLED]
+          properties:
+            BACKLOG: { type: integer }
+            TODO: { type: integer }
+            IN_PROGRESS: { type: integer }
+            REVIEW: { type: integer }
+            DONE: { type: integer }
+            CANCELLED: { type: integer }
     ProjectStatus:
       type: string
       enum: [PLANNED, ACTIVE, COMPLETED, CANCELLED]

@@ -39,6 +39,8 @@ Trong workspace demo, Hùng được giao phần chi tiết nhiệm vụ, nhãn 
 
 Với workspace khác đã có trên máy, script thêm dự án `Thực hành quản lý dự án — Dữ liệu mẫu` với 10 nhiệm vụ, giao cho các thành viên hiện có. Máy trống nhận 20 nhiệm vụ; số lượng tổng cộng tăng theo workspace sẵn có. Các tài khoản thử nghiệm cũ của máy người tạo không được sao chép sang máy khác.
 
+Dự án `Orbit Workspace — Demo SP3` có bình luận và tệp `Checklist-demo.txt` trong nhiệm vụ `Xây dựng giao diện chi tiết nhiệm vụ` để trình bày SP4.
+
 ## Cách xem trên web
 
 Đăng nhập tại `http://localhost:3000`, chọn `Orbit CNPM — Dữ liệu mẫu`, vào Dự án và mở `Orbit Workspace — Demo SP3`.

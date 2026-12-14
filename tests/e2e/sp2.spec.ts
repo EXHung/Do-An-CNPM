@@ -99,7 +99,7 @@ test('SP2: create a project, add and assign tasks, follow them from the overview
   await expect(page.getByRole('button', { name: /Viết nội dung/ })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Sửa dự án' }).click();
-  await page.getByRole('combobox', { name: 'Trạng thái' }).selectOption('COMPLETED');
+  await page.getByRole('dialog').getByRole('combobox', { name: 'Trạng thái', exact: true }).selectOption('COMPLETED');
   await page.getByRole('dialog').getByRole('button', { name: 'Lưu thay đổi' }).click();
   await expect(page.getByRole('textbox', { name: 'Tên nhiệm vụ mới' })).toHaveCount(0);
   await expect(page.getByText('Dự án đã đóng')).toBeVisible();

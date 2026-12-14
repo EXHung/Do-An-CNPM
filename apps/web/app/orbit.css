@@ -349,3 +349,19 @@ label.row-field { width: 150px; }
 .unscheduled { display: grid; justify-items: start; }
 .subtask-add { display: grid; gap: 8px; }
 @media (max-width: 760px) { .kanban-board { grid-template-columns: minmax(0, 1fr); } }
+
+.task-filters { display:flex; gap:0.75rem; flex-wrap:wrap; align-items:flex-end; margin-block:1rem; }
+.task-filters label, .task-discussion label { display:grid; gap:0.25rem; min-width:0; }
+.task-filters .filter-check { display:flex; align-items:center; align-self:center; }
+.task-filters p { flex-basis:100%; margin:0; }
+.task-discussion form { display:grid; gap:0.5rem; justify-items:start; }
+.task-discussion label { width:100%; }
+.task-discussion input[type=file] { max-width:100%; }
+.discussion-list { list-style:none; padding:0; display:grid; gap:0.75rem; }
+.discussion-list li { padding-block:0.5rem; overflow-wrap:anywhere; }
+.discussion-list p { white-space:pre-wrap; }
+.progress-value { display:flex; align-items:center; gap:0.75rem; }
+.progress-value progress { width:min(18rem, 80%); }
+@media (max-width:560px) {
+  .task-filters label:not(.filter-check) { width:100%; }
+}

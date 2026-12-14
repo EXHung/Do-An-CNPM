@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Orbit } from 'lucide-react';
 import './orbit.css';
+import './workspace.css';
 import { AuthScreen } from '../components/AuthScreen';
 import { WorkspaceApp } from '../components/WorkspaceApp';
 import { api, ApiError, Identity, message } from '../lib/api';

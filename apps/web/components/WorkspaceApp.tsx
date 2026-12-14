@@ -12,6 +12,7 @@ import { ProjectPage } from './ProjectPage';
 import { ProjectsPage } from './ProjectsPage';
 import { SettingsPage } from './SettingsPage';
 import { TaskDrawer } from './TaskDrawer';
+import { closeWithMotion } from './Motion';
 import { Avatar, Modal, Notice, Skeleton, ThemeButton, useAutoClear } from './ui';
 
 const navigation = [
@@ -144,7 +145,11 @@ function CreateWorkspaceDialog({ onClose, onCreated, onExpired }: { onClose: () 
   const [pending, setPending] = useState(false);
   async function submit(event: FormEvent) {
     event.preventDefault(); setPending(true); setError('');
-    try { await onCreated(await api<Workspace>('/workspaces', 'POST', { name, slug })); }
+    const form = event.currentTarget;
+    try {
+      const created = await api<Workspace>('/workspaces', 'POST', { name, slug });
+      await closeWithMotion(form, () => onCreated(created));
+    }
     catch (err) { if (err instanceof ApiError && err.status === 401) onExpired(); else { setError(message(err)); setPending(false); } }
   }
   return <Modal title="Tạo không gian" onClose={onClose}><form onSubmit={submit}>
@@ -152,7 +157,7 @@ function CreateWorkspaceDialog({ onClose, onCreated, onExpired }: { onClose: () 
     <label>Đường dẫn ngắn<input value={slug} onChange={e => { setSlugEdited(true); setSlug(e.target.value.toLowerCase()); }} pattern="[a-z0-9]+(-[a-z0-9]+)*" minLength={3} maxLength={60} required aria-describedby="slug-hint" /></label>
     <small id="slug-hint" className="field-hint">Tự điền theo tên. Chỉ gồm chữ thường, số và dấu gạch ngang.</small>
     <Notice error={error} />
-    <div className="modal-actions"><button type="button" className="btn-secondary" onClick={onClose}>Hủy</button><button className="btn-primary" disabled={pending}>{pending ? 'Đang tạo…' : 'Tạo không gian'}</button></div>
+    <div className="modal-actions"><button type="button" className="btn-secondary" onClick={event => void closeWithMotion(event.currentTarget, onClose)}>Hủy</button><button className="btn-primary" disabled={pending}>{pending ? 'Đang tạo…' : 'Tạo không gian'}</button></div>
   </form></Modal>;
 }
 
@@ -165,13 +170,17 @@ function JoinDialog({ initialToken, onClose, onJoined, onExpired }: { initialTok
     const value = token.trim();
     if (!/^[a-f0-9]{64}$/.test(value)) { setError('Mã mời gồm 64 ký tự chữ thường và số. Hãy sao chép lại toàn bộ mã.'); return; }
     setPending(true); setError('');
-    try { await onJoined(await api<Workspace>('/invitations/accept', 'POST', { token: value })); }
+    const form = event.currentTarget;
+    try {
+      const joined = await api<Workspace>('/invitations/accept', 'POST', { token: value });
+      await closeWithMotion(form, () => onJoined(joined));
+    }
     catch (err) { if (err instanceof ApiError && err.status === 401) onExpired(); else { setError(message(err)); setPending(false); } }
   }
   return <Modal title="Nhập mã mời" onClose={onClose}><form onSubmit={submit} noValidate>
     <p>Dùng tài khoản có email trùng với email được mời.</p>
     <label className="spaced">Mã mời<input autoFocus value={token} onChange={e => { setToken(e.target.value); setError(''); }} autoComplete="off" aria-invalid={error ? true : undefined} aria-describedby={error ? 'token-error' : undefined} /></label>
     {error && <p id="token-error" role="alert" className="field-error">{error}</p>}
-    <div className="modal-actions"><button type="button" className="btn-secondary" onClick={onClose}>Hủy</button><button className="btn-primary" disabled={pending}>{pending ? 'Đang tham gia…' : 'Tham gia'}</button></div>
+    <div className="modal-actions"><button type="button" className="btn-secondary" onClick={event => void closeWithMotion(event.currentTarget, onClose)}>Hủy</button><button className="btn-primary" disabled={pending}>{pending ? 'Đang tham gia…' : 'Tham gia'}</button></div>
   </form></Modal>;
 }

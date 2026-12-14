@@ -28,6 +28,7 @@ async function invite(page: Page, email: string, role?: string) {
   await expect(tokenInput).not.toHaveValue('');
   const token = await tokenInput.inputValue();
   await page.getByRole('button', { name: 'Xong' }).click();
+  await expect(page.getByRole('dialog', { name: 'Mời thành viên' })).toHaveCount(0);
   return token;
 }
 async function joinWithCode(page: Page, token: string) {
